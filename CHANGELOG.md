@@ -31,7 +31,7 @@
 - New demo page, in English and [Hebrew](https://melioradev.github.io/meliora-consent/he/), that shows live what is blocked and what runs.
 - Tests: other tabs, leftovers, subdomains, forced colors, zoom, credit and translations. They run on GitHub for every change.
 
-Nothing to change when you upgrade: settings, functions and the stored choice stay the same, so visitors aren't asked again.
+**Upgrading:** nothing to change. Settings, functions and the stored choice stay the same, so visitors aren't asked again. One thing to check: a cookie listed under a category that a visitor refused is now deleted on every page, not only at the moment of withdrawing. If your site needs that cookie, list it under `necessary`.
 
 ## 0.2.0 — 2026-11-15
 

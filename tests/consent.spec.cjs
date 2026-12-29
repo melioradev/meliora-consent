@@ -434,7 +434,7 @@ test('Global Privacy Control: Accept all doesn’t undo marketing that its own s
 
 test('a Content-Security-Policy with nonces: the stylesheet and inline tags get the script’s nonce', async ({page}) => {
   await page.route('**/tests/fixtures/nonce.html', route => route.fulfill({
-    contentType: 'text/html', headers: {'Content-Security-Policy': "default-src 'none'; script-src 'nonce-abc'; style-src 'nonce-abc'"},
+    contentType: 'text/html', headers: {'Content-Security-Policy': "default-src 'none'; script-src 'nonce-abc'; style-src 'nonce-abc'; img-src 'self'"},
     body: '<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Nonce</title><script nonce="abc" src="/dist/meliora-consent.js" data-categories="analytics"></script>'
       + '<script nonce="abc" type="text/plain" data-consent="analytics">window.__demoRan = ["inline"];</script></head><body><main id="main"><h1>Nonce</h1></main></body></html>',
   }));
@@ -519,9 +519,11 @@ test('Tab and Shift+Tab in the dialog never leave the focus hidden behind its he
         const hidden = await page.evaluate(() => {
           const el = document.activeElement;
           if (!el.closest('.mc-body')) return null;
-          const r = el.getBoundingClientRect();
-          const seen = document.elementFromPoint(r.left + r.width / 2, r.top + 3), below = document.elementFromPoint(r.left + r.width / 2, r.bottom - 3);
-          return [seen, below].every(x => x && (el === x || el.contains(x))) ? null : `${el.textContent.trim()} at ${Math.round(r.top)}`;
+          // At least half of it is on screen, and nothing covers that part. (Firefox doesn't scroll a control that is partly visible.)
+          const r = el.getBoundingClientRect(), area = document.querySelector('#mc-dialog').getBoundingClientRect();
+          const top = Math.max(r.top, area.top), bottom = Math.min(r.bottom, area.bottom);
+          const points = [top + 3, (top + bottom) / 2, bottom - 3].map(y => document.elementFromPoint(r.left + r.width / 2, y));
+          return bottom - top >= r.height / 2 && points.every(x => x && (el === x || el.contains(x))) ? null : `${el.textContent.trim()} at ${Math.round(r.top)}`;
         });
         expect(hidden, `${key} at ${size.width}×${size.height}`).toBeNull();
       }
