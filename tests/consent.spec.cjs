@@ -33,14 +33,18 @@ const intersects = (a, b) => a.x < b.x + b.width && b.x < a.x + a.width && a.y <
 test.beforeEach(async ({page}) => {
   await page.addInitScript(() => {
     window.__csp = [];
-    document.addEventListener('securitypolicyviolation', e => window.__csp.push(`${e.violatedDirective} ${e.blockedURI}`));
+    document.addEventListener('securitypolicyviolation', e => window.__csp.push(`${e.violatedDirective} ${e.blockedURI} ${e.target && e.target.nodeName}`));
   });
   page.__errors = [];
   page.on('pageerror', error => page.__errors.push(String(error)));
 });
-test.afterEach(async ({page}) => {
+// WebKit reports a style-src-attr violation for every <select> under a strict CSP, even one written in plain HTML with no
+// script on the page (WebKit 27.2; Chromium and Firefox don't). The accessibility panel's language menu is a <select>.
+const webkitSelect = (browserName, report) => browserName === 'webkit' && report === 'style-src-attr inline SELECT';
+test.afterEach(async ({page, browserName}) => {
   expect(page.__errors).toEqual([]);
-  expect(await page.evaluate(() => window.__csp || []).catch(() => [])).toEqual([]);
+  const csp = await page.evaluate(() => window.__csp || []).catch(() => []);
+  expect(csp.filter(report => !webkitSelect(browserName, report))).toEqual([]);
 });
 
 /* ---------- nothing before a choice ---------- */
