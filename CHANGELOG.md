@@ -44,7 +44,7 @@
 
 ## 0.1.0 — 2026-11-15
 
-First version, built to the spec in `COOKIE-CONSENT.md` (melioradev/meliora-landing).
+First version.
 
 - Banner with Accept all, Reject all and Choose cookies, all in the same style. No ×; ignoring the banner is not consent.
 - Settings dialog: one switch per category (functional, analytics, marketing), "Always on" for necessary, cookie lists, Save / Reject all / Accept all.

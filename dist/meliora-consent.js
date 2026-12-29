@@ -312,7 +312,7 @@ window.MelioraConsentI18n = {
 
    meliora-consent-boot.js has already read the stored choice and set the Consent Mode defaults.
    This file builds the banner and the settings dialog, releases tagged scripts and embeds, and
-   provides window.MelioraConsent. Spec: COOKIE-CONSENT.md in melioradev/meliora-landing. */
+   provides window.MelioraConsent. */
 (() => {
   const S = window.MelioraConsentState;
   const I18N = window.MelioraConsentI18n;

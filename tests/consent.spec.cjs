@@ -1,4 +1,4 @@
-// Browser tests for Meliora Consent (spec: COOKIE-CONSENT.md section 15, in melioradev/meliora-landing).
+// Browser tests for Meliora Consent.
 // Every page is served with a strict CSP; CSP violations and page errors fail the test.
 const {test, expect} = require('@playwright/test');
 const AxeBuilder = require('@axe-core/playwright').default;
