@@ -46,6 +46,7 @@
     "build": "node scripts/build.mjs",
     "check": "node scripts/build.mjs --check && node --check src/meliora-consent-boot.js && node --check src/meliora-consent-i18n.js && node --check src/meliora-consent.js && node --check dist/meliora-consent.js && node --check examples/consent-log-worker.mjs",
     "test": "playwright test",
+    "screenshots": "node scripts/screenshots.mjs",
     "prepublishOnly": "npm run check"
   },
   "devDependencies": {

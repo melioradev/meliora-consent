@@ -5,7 +5,7 @@
 <h1 align="center">Meliora Consent</h1>
 
 <p align="center">
-  An accessible cookie banner for any website.<br>
+  An accessible cookie banner for any website. It takes “no” for an answer.<br>
   Reject as easy as accept · Google Consent Mode v2 · ten languages · no dependencies · no tracking.
 </p>
 
@@ -13,6 +13,7 @@
   <a href="https://www.npmjs.com/package/meliora-consent"><img src="https://img.shields.io/npm/v/meliora-consent?color=2557b4&label=npm" alt="npm version"></a>
   <a href="https://bundlephobia.com/package/meliora-consent"><img src="https://img.shields.io/bundlephobia/minzip/meliora-consent?color=2557b4&label=min%2Bgzip" alt="Size, minified and gzipped"></a>
   <img src="https://img.shields.io/badge/dependencies-0-2557b4" alt="No dependencies">
+  <a href="https://github.com/melioradev/meliora-consent/actions/workflows/test.yml"><img src="https://github.com/melioradev/meliora-consent/actions/workflows/test.yml/badge.svg" alt="Browser tests"></a>
 </p>
 
 <p align="center">
@@ -20,39 +21,63 @@
 </p>
 
 <p align="center">
-  <a href="https://melioradev.github.io/meliora-consent/"><strong>Live demo</strong></a> ·
+  <a href="https://melioradev.github.io/meliora-consent/"><strong>Try it on the live demo</strong></a> ·
+  <a href="https://melioradev.github.io/meliora-consent/he/">בעברית</a> ·
   <a href="#install">Install</a> ·
   <a href="#configuration">Configuration</a> ·
   <a href="#license">License</a>
 </p>
 
 <p align="center">
-  <img src="docs/screenshots/banner-light.png" width="420" alt="The banner at the bottom-left of a page, with Accept all, Reject all and Choose cookies buttons in the same style">
-  &nbsp;
-  <img src="docs/screenshots/dialog-light.png" width="420" alt="The cookie settings dialog with a switch for each category and the list of its cookies">
+  <img src="docs/screenshots/banner-light.png" width="840" alt="The demo page with the banner at the bottom-left. Accept all and Reject all are the same size and color, with Choose cookies below them. A list on the page shows that analytics, ads, chat and video are blocked.">
 </p>
-<p align="center">
-  <img src="docs/screenshots/banner-dark-he.png" width="420" alt="The banner in Hebrew, right to left, in a dark theme">
-  &nbsp;
-  <img src="docs/screenshots/banner-mobile.png" width="160" alt="On a phone the banner is a full-width sheet and the accessibility button moves above it">
-</p>
+
+**The shortest way to use it:** one line in `<head>`, before your tracking scripts.
+
+```html
+<script src="https://cdn.jsdelivr.net/npm/meliora-consent@0.3.0/dist/meliora-consent.min.js"
+        data-policy="/privacy/" data-policy-version="2026-12-29" data-categories="analytics marketing"></script>
+```
+
+Then change each tracking script so that it waits for its category, and put a “Cookie settings” button in your footer:
+
+```html
+<script type="text/plain" data-consent="analytics" src="/js/analytics.js"></script>
+
+<button type="button" data-consent-open hidden>Cookie settings</button>
+```
+
+That’s all. The [demo page](https://melioradev.github.io/meliora-consent/#install) writes these lines for you.
+
+<table>
+  <tr>
+    <td width="45%"><img src="docs/screenshots/dialog-light.png" alt="The cookie settings dialog: a switch for each category, Save choices, Reject all and Accept all in the same style, and “Made by Meliora” at the bottom."></td>
+    <td width="38%"><img src="docs/screenshots/banner-dark-he.png" alt="The Hebrew demo page and banner, right to left, in dark colors."></td>
+    <td width="17%"><img src="docs/screenshots/banner-mobile.png" alt="On a phone, the banner is a full-width sheet at the bottom and the accessibility button moves above it."></td>
+  </tr>
+  <tr>
+    <td align="center">Every category has its own switch</td>
+    <td align="center">Right to left, in your site’s colors</td>
+    <td align="center">On a phone</td>
+  </tr>
+</table>
 
 ---
 
 ## What it does
 
 - **Nothing optional runs before a choice.** Analytics, marketing and other third-party scripts stay inert until their category is allowed. Ignoring the banner is not consent.
-- **Reject is as easy as accept.** "Accept all", "Reject all" and "Choose cookies" sit together on the first layer, in exactly the same style. There's no × and no "by continuing to browse…".
+- **Reject is as easy as accept.** "Accept all" and "Reject all" sit together on the first layer, with the same size and color, and "Choose cookies" is right below. There's no × and no "by continuing to browse…".
 - **Specific choices.** The settings dialog has a switch per category (functional, analytics, marketing) and lists each category's cookies.
-- **Easy to withdraw.** A "Cookie settings" button in your footer reopens the dialog. Turning a category off deletes its declared first-party cookies and reloads the page.
+- **Easy to withdraw.** A "Cookie settings" button in your footer reopens the dialog. Turning a category off deletes its declared first-party cookies and reloads the page. Other open tabs follow.
 - **Embeds wait too.** YouTube videos, maps and other iframes get an accessible placeholder with an "Allow and show" button.
 - **Google Consent Mode v2** defaults and updates, set before any Google tag loads.
 - **Global Privacy Control** is honored: marketing stays off.
-- **Accessible:** keyboard-first, WCAG 2.1 AA, never hides the element that has focus, works at 200% zoom and 320px width. The settings dialog is a native `<dialog>` with a focus trap and Esc.
+- **Accessible:** built to WCAG 2.1 AA and keyboard-first. It never hides the element that has focus, and works with 200% text on a 320px screen and in Windows contrast themes. The settings dialog is a native `<dialog>`, closed with Esc.
 - **Follows the page language** (`<html lang>`), with right-to-left Hebrew and Arabic.
 - **Works with [Meliora Accessibility](https://github.com/melioradev/meliora-accessibility):** the banner stays clear of its button and follows its High contrast, Stop animations and text size settings.
 - **No banner when there's nothing to ask.** With no optional categories configured, it does nothing.
-- **Strict CSP friendly:** no inline scripts or styles, no requests to anyone but your own site.
+- **Strict CSP friendly:** no inline scripts or styles. Hosted on your own site, it makes no requests to anyone else.
 
 ## Languages
 
@@ -72,7 +97,7 @@ The package is one script and one stylesheet in `dist/`, with no dependencies. U
 
 ```html
 <script src="/js/meliora-consent.js"
-        data-policy="/privacy/" data-policy-version="2026-11-15" data-categories="analytics marketing"></script>
+        data-policy="/privacy/" data-policy-version="2026-12-29" data-categories="analytics marketing"></script>
 ```
 
 **2. With a bundler** (Vite, webpack, esbuild…). Import it at the top of your entry file, after a small module that sets your config:
@@ -88,17 +113,17 @@ A bundle that loads as a module or with `defer` runs after the page is parsed. T
 **3. From a CDN, without installing.** npm packages are on jsDelivr automatically:
 
 ```html
-<script src="https://cdn.jsdelivr.net/npm/meliora-consent@0.2.0/dist/meliora-consent.min.js"
-        data-policy="/privacy/" data-policy-version="2026-11-15" data-categories="analytics marketing"></script>
+<script src="https://cdn.jsdelivr.net/npm/meliora-consent@0.3.0/dist/meliora-consent.min.js"
+        data-policy="/privacy/" data-policy-version="2026-12-29" data-categories="analytics marketing"></script>
 ```
 
-The [demo page](https://melioradev.github.io/meliora-consent/#install-title) builds this line for you. Then tag your tracking scripts with their category (below), and add a **Cookie settings** button to your footer:
+Whichever way you choose, two things are left: tag your tracking scripts with their category ([below](#tagging-scripts)), and add a **Cookie settings** button to your footer:
 
 ```html
 <button type="button" data-consent-open hidden>Cookie settings</button>
 ```
 
-It starts hidden and appears only when there are choices to make, so it never shows without JavaScript. If you use [Meliora Accessibility](https://github.com/melioradev/meliora-accessibility) 1.1.0 or later, its menu also offers "Cookie settings".
+The button starts hidden and appears only when there are choices to make, so it never shows without JavaScript. If you use [Meliora Accessibility](https://github.com/melioradev/meliora-accessibility) 1.1.0 or later, its menu also offers "Cookie settings".
 
 | Attribute | What it sets |
 |---|---|
@@ -116,12 +141,17 @@ It starts hidden and appears only when there are choices to make, so it never sh
 
 To list each cookie in the settings dialog, add `window.MelioraConsentConfig` (see [Configuration](#configuration)) in a file loaded just before the script. It wins over the attributes.
 
-With a strict Content-Security-Policy, the script tag and bundler routes need no extra rules; the CDN route needs `https://cdn.jsdelivr.net` in `script-src` and `style-src`. The separate files in `src/` (as in 0.1.0) still work, and are in the npm package too.
+With a strict Content-Security-Policy, the script tag and bundler routes need no extra rules; the CDN route needs `https://cdn.jsdelivr.net` in `script-src` and `style-src`. If your policy uses nonces, put the nonce on the script tag: the stylesheet gets it too. The separate files in `src/` (as in 0.1.0) still work, and are in the npm package too.
 
 ### Tagging scripts
 
+```html
+<script type="text/plain" data-consent="analytics" src="/js/analytics.js"></script>
+```
+
 - `type="text/plain"` makes the browser ignore the script. `data-consent` names its category: `functional`, `analytics` or `marketing` (several, separated by spaces, means all are needed).
 - When the category is allowed, the script is re-created as a real script, in document order. Scripts without `async` keep their order. Use `data-type="module"` for module scripts.
+- A tag with no category, or with one you haven't configured, stays blocked, and the browser console says so.
 - Prefer external files. Inline tagged scripts only run if your Content-Security-Policy allows them (a nonce is copied over).
 - Add each vendor's domains to your CSP as usual.
 
@@ -132,7 +162,7 @@ With a strict Content-Security-Policy, the script tag and bundler routes need no
         title="Product demo video" width="560" height="315"></iframe>
 ```
 
-Until the category is allowed, a placeholder takes the iframe's place: "This content is from YouTube. Showing it allows marketing cookies.", with "Allow marketing cookies and show" and "Cookie settings" buttons.
+Until the category is allowed, a placeholder takes the iframe's place: "This content is from YouTube. Showing it allows marketing cookies.", with "Allow marketing cookies and show" and "Cookie settings" buttons. List the category in your settings, otherwise the embed can't be allowed.
 
 ## Configuration
 
@@ -164,7 +194,7 @@ window.MelioraConsentConfig = {
 };
 ```
 
-Cookie names ending in `*` match by prefix. List every cookie your site sets: this repository's tests fail on undeclared cookies, and yours should too.
+Cookie names ending in `*` match by prefix. List every cookie your site sets: when a category is refused or turned off, the banner deletes the cookies and storage keys listed under it, unless they're also listed as necessary or under a category that stays on. It can't delete `HttpOnly` cookies, cookies set for a path other than `/`, or cookies of other companies' domains. This repository's tests fail on undeclared cookies, and yours should too.
 
 ### Theming
 
@@ -198,6 +228,8 @@ MelioraConsent.reset();            // forgets the choice, deletes declared cooki
 document.addEventListener('meliora-consent', e => { /* e.detail: {choices, method, gpc} */ });
 ```
 
+The event fires after each choice, also when it was made in another tab. It doesn't fire for a choice stored earlier: when a page loads, ask `get()` or `has()`.
+
 `<html data-consent="analytics marketing">` lists the allowed categories, for CSS.
 
 ## How the choice is stored
@@ -209,7 +241,11 @@ document.addEventListener('meliora-consent', e => { /* e.detail: {choices, metho
  "choices":{"functional":false,"analytics":true,"marketing":false}}
 ```
 
-The visitor is asked again when `policyVersion` changes, a category is added, or the choice is older than `renewAfterDays`. If storage is blocked, the choice lasts for the current page only. The optional consent log stores the same record without IP address or user agent ([example Worker](examples/consent-log-worker.mjs)).
+The visitor is asked again when `policyVersion` changes, a category is added, or the choice is older than `renewAfterDays`. If storage is blocked, the choice lasts for the current page only. With `cookieDomain`, the newest choice counts on every subdomain.
+
+A choice made in one tab applies in the site's other open tabs at once. If it turns off something that is running there, that tab reloads too, because a script that has run can't be unloaded.
+
+The optional consent log stores the same record without IP address or user agent ([example Worker](examples/consent-log-worker.mjs)).
 
 ## With Meliora Accessibility
 
@@ -222,10 +258,10 @@ The visitor is asked again when `policyVersion` changes, a category is added, or
 - The banner is a named region early in the reading order. It isn't focused or announced on load, so it doesn't interrupt. After a choice, "Cookie choices saved" is announced and focus moves to `<main>`.
 - The dialog starts on its title, Esc closes it without saving, and focus returns to the button that opened it.
 - Switches are `<button aria-pressed>`, and the knob position, not only its color, shows the state.
-- Focus is never hidden behind the banner (WCAG 2.2, 2.4.11), and a spacer at the end of the page lets the last content scroll above it.
+- Focus is never hidden behind the banner or the dialog's title bar (WCAG 2.2, 2.4.11), and a spacer at the end of the page lets the last content scroll above it.
 - Every button is at least 44×44 px, and the banner is never more than half the screen high.
 
-Tested with axe, keyboard-only use, 200% text at 320px, and right-to-left languages. Please report anything that doesn't work with your browser or assistive technology in [Issues](https://github.com/melioradev/meliora-consent/issues).
+Tested with axe, the keyboard, 200% text at 320px, forced colors and right-to-left languages, in Chromium, Firefox and WebKit (which has no forced colors). It hasn't been tested with every screen reader. Please report anything that doesn't work with your browser or assistive technology in [Issues](https://github.com/melioradev/meliora-consent/issues).
 
 A cookie banner doesn't make a site compliant on its own, and nothing here is legal advice. Check your cookie list and wording with someone who knows the law where your visitors are.
 
@@ -235,11 +271,12 @@ A cookie banner doesn't make a site compliant on its own, and nothing here is le
 npm install
 npm run serve          # demo at http://127.0.0.1:8790/
 npm run build          # regenerate dist/ from src/ (no dependencies)
-npm run check          # dist/ up to date, syntax check
+npm run check          # dist/ and version numbers up to date, syntax check
 npx playwright test    # browser tests: Chromium, Firefox, WebKit
+npm run screenshots    # take the pictures in docs/screenshots/ again
 ```
 
-The tests serve every page with a strict Content-Security-Policy and fail on any CSP violation or page error. The tests that run with the accessibility menu need a checkout of [meliora-accessibility](https://github.com/melioradev/meliora-accessibility) next to this repository, and are skipped otherwise.
+The tests serve every page with a strict Content-Security-Policy and fail on any CSP violation or page error. Some run together with [Meliora Accessibility](https://github.com/melioradev/meliora-accessibility), installed from npm.
 
 Not included: IAB TCF, regional variants by geolocation, automatic blocking of untagged scripts, a hosted cookie scanner, and US "Do Not Sell or Share" flows beyond honoring GPC.
 
@@ -248,9 +285,9 @@ Not included: IAB TCF, regional variants by geolocation, automatic blocking of u
 **MIT with visible attribution:** see [LICENSE](LICENSE).
 
 - You may use, copy, modify and redistribute it, including in commercial products, for free.
-- Every site or product that uses it, or a modified version, must visibly show **"Made by Meliora Novotech Ltd"** (or a translation), with working links to <https://melioranovotech.com> and to this repository.
+- Every site or product that uses it, or a modified version, must visibly show **"Made by [Meliora](https://melioranovotech.com)"** (or a translation).
 - The unmodified banner already shows this credit at the bottom of its cookie settings dialog, so keeping it there is all you need to do.
 
 ---
 
-<p align="center">Made by <a href="https://melioranovotech.com">Meliora Novotech Ltd</a></p>
+<p align="center">Made by <a href="https://melioranovotech.com">Meliora</a></p>

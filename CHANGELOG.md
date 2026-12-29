@@ -1,5 +1,38 @@
 # Changelog
 
+## 0.3.0 — 2026-12-29
+
+**License and credit**
+
+- The visible credit is now **"Made by Meliora"** (or a translation), with one link, on the word "Meliora", to <https://melioranovotech.com>. The second link, to this repository, is no longer needed. The settings dialog shows the new credit, and condition 2 of the license says the same.
+
+**A "no" now holds everywhere**
+
+- **Other tabs:** a choice made in one tab applies in the site's other open tabs. If it turns off something that is running there, that tab reloads too. A page brought back by the Back button follows the newest choice as well.
+- **Leftovers:** "Reject all" also deletes the declared cookies and storage keys of an *earlier* yes, for example when the banner asks again after a new policy version. Cookies that a script writes again while the page closes are removed on the next page.
+- **Subdomains:** with `cookieDomain`, withdrawing on one subdomain now wins over an older "accept" stored on another. Before, scripts kept running there.
+- **Tags with an empty `data-consent`** ran before any choice. They now stay blocked. So do tags whose category isn't configured, and the console names them. A placeholder for such an embed no longer offers an "Allow" button that stored a refusal and closed the banner.
+- A cookie that is also listed as necessary, or under a category that stays on, is no longer deleted.
+- With Global Privacy Control, "Accept all" no longer turns marketing off after the visitor turned it on with its own switch, and the "marketing cookies are off" note is hidden then.
+
+**Accessibility and layout**
+
+- "Accept all" and "Reject all" have exactly the same width and stay side by side on small phones, in all ten languages.
+- Switches show whether they are on in Windows contrast themes (forced colors). Before, on and off looked the same.
+- In the settings dialog, the title bar no longer covers the control that has focus. In a very short window it scrolls away with the rest.
+- With 200% text on a 320px screen, nothing in the banner, the dialog or an embed's placeholder is cut off sideways.
+- Dragging the mouse from the dialog to the page behind it no longer closes the dialog and loses the open choices.
+
+**Also**
+
+- A nonce on the script tag is passed on to the stylesheet, for policies that work with nonces.
+- A choice works in a sandboxed frame where cookies are blocked and `cookieDomain` is set.
+- The example consent-log Worker measures the text it receives, not only the `Content-Length` header, and refuses a list as `choices`.
+- New demo page, in English and [Hebrew](https://melioradev.github.io/meliora-consent/he/), that shows live what is blocked and what runs.
+- Tests: other tabs, leftovers, subdomains, forced colors, zoom, credit and translations. They run on GitHub for every change.
+
+Nothing to change when you upgrade: settings, functions and the stored choice stay the same, so visitors aren't asked again.
+
 ## 0.2.0 — 2026-11-15
 
 - **One-line install:** `dist/meliora-consent.js` is the whole banner in one file. The stored choice and Consent Mode defaults apply at once, before any tag; the banner is built when the page is parsed; `meliora-consent.css` loads from next to the file. Settings can come from `data-` attributes on the script tag (`data-categories`, `data-policy`, `data-policy-<lang>`, `data-policy-version`, `data-consent-mode`, `data-gpc`, `data-renew-days`, `data-cookie-domain`, `data-log`, `data-insert-after`, `data-css="none"`). `window.MelioraConsentConfig` still works and wins over the attributes. The separate files in `src/` still work.

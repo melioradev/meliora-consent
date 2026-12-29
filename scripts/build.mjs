@@ -1,7 +1,7 @@
 // Builds the one-file install from src/: dist/meliora-consent.js (prelude + boot + strings + banner) and dist/meliora-consent.css.
 // The boot part runs at once, so the stored choice and Consent Mode defaults apply before any tag; the banner waits until the page is parsed.
 // Usage: node scripts/build.mjs           write dist/
-//        node scripts/build.mjs --check   fail if dist/ is out of date with src/
+//        node scripts/build.mjs --check   fail if dist/ is out of date with src/, or a CDN link names another version
 import {readFile, writeFile, mkdir} from 'node:fs/promises';
 
 const root = new URL('..', import.meta.url);
@@ -22,7 +22,11 @@ if (process.argv.includes('--check')) {
   const stale = [];
   for (const [path, content] of Object.entries(files)) if (await read(path).catch(() => null) !== content) stale.push(path);
   if (stale.length) { console.error(`Out of date: ${stale.join(', ')}. Run node scripts/build.mjs`); process.exit(1); }
-  console.log('dist/ is up to date');
+  for (const path of ['README.md', 'index.html', 'he/index.html', 'demo/snippet.js']) {
+    const versions = [...(await read(path)).matchAll(/meliora-consent@([\d.]+)/g)].map(m => m[1]);
+    if (!versions.length || versions.some(v => v !== version)) { console.error(`${path} should link to meliora-consent@${version}`); process.exit(1); }
+  }
+  console.log(`dist/ and the links to ${version} are up to date`);
 } else {
   await mkdir(new URL('dist/', root), {recursive: true});
   for (const [path, content] of Object.entries(files)) await writeFile(new URL(path, root), content);
