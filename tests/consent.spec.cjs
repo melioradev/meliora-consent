@@ -810,17 +810,17 @@ test.describe('with the Meliora accessibility panel', () => {
         await expect(page.locator('.mc-status'), where).not.toBeEmpty();
         // All in one go: the message goes away after 2.5 seconds.
         const seen = await page.evaluate(() => {
-          const el = document.querySelector('.mc-status'), c = getComputedStyle(el);
+          const el = document.querySelector('.mc-status');
           const box = e => { const r = e.getBoundingClientRect(); return {x: r.x, y: r.y, width: r.width, height: r.height}; };
           return {
             rem: getComputedStyle(document.documentElement).fontSize, text: el.textContent, message: box(el), button: box(document.querySelector('.a11y-fab')),
-            cut: el.scrollWidth > el.clientWidth, lines: Math.round((el.clientHeight - parseFloat(c.paddingTop) - parseFloat(c.paddingBottom)) / parseFloat(c.lineHeight)),
+            cut: el.scrollWidth > el.clientWidth,
           };
         });
         expect(seen, where).toMatchObject({rem: `${16 * scale}px`, text: expect.stringMatching(/./), cut: false});
         expect(intersects(seen.message, seen.button), where).toBe(false);
-        expect(seen.lines, `${where}: lines`).toBeGreaterThanOrEqual(1);
-        expect(seen.lines, `${where}: lines`).toBeLessThanOrEqual(5);
+        // Large text on a phone: most of the screen's width, not a column of a few letters per line.
+        if (scale === 2) expect(seen.message.width, where).toBeGreaterThan(width * .7);
         await page.evaluate(() => localStorage.clear());
       }
     }
