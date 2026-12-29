@@ -20,7 +20,7 @@
 - "Accept all" and "Reject all" have exactly the same width and stay side by side on small phones, in all ten languages.
 - Switches show whether they are on in Windows contrast themes (forced colors). Before, on and off looked the same.
 - In the settings dialog, the title bar no longer covers the control that has focus. In a very short window it scrolls away with the rest.
-- With 200% text on a 320px screen, nothing in the banner, the dialog or an embed's placeholder is cut off sideways.
+- With 200% text on a 320px screen, nothing in the banner, the dialog or an embed's placeholder is cut off sideways, also when the site's font is wide. The "Cookie choices saved" message no longer sticks out of its box there: it has the width of the screen, above the accessibility button.
 - Dragging the mouse from the dialog to the page behind it no longer closes the dialog and loses the open choices.
 
 **Also**

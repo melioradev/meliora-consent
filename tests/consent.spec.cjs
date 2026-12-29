@@ -583,19 +583,35 @@ test('Tab and Shift+Tab in the dialog never leave the focus hidden behind its he
   }
 });
 
-test('320px wide with 200% text: nothing is cut off sideways, in every language', async ({page}) => {
-  await page.setViewportSize({width: 320, height: 640});
-  for (const where of ['/he/', ...LANGS.map(lang => `/?lang=${lang}`)]) {
-    await page.goto(where);
-    await page.evaluate(() => { document.documentElement.style.fontSize = '200%'; document.querySelectorAll('details').forEach(d => { d.open = true; }); });
-    await expect(banner(page)).toHaveClass(/mc-sheet/);
-    const overflow = () => page.evaluate(() => ['html', '.mc-banner', '.mc-dialog', '.mc-body'].map(s => document.querySelector(s)).filter(el => el && el.scrollWidth > el.clientWidth).map(el => `${el.className || 'page'} ${el.scrollWidth}`));
-    expect(await overflow(), where).toEqual([]);
-    await page.evaluate(() => window.MelioraConsent.open());
-    await page.evaluate(() => document.querySelectorAll('#mc-dialog details').forEach(d => { d.open = true; }));
-    expect(await overflow(), `${where} dialog`).toEqual([]);
-  }
-});
+// The system font differs from one computer to the next, so the second round forces wide text everywhere: a monospace font
+// with the letter spacing of WCAG 1.4.12, in every script. The elements around the banner, the dialog and the placeholder lose
+// their own line breaking there, so that the demo page's CSS can't help the banner's.
+for (const wide of [false, true]) {
+  test(`320px wide with 200% text${wide ? ' in a wide font' : ''}: nothing is cut off sideways, in every language`, async ({page}) => {
+    await page.setViewportSize({width: 320, height: 640});
+    const cut = [];
+    for (const where of ['/he/', ...LANGS.map(lang => `/?lang=${lang}`)]) {
+      await page.goto(where);
+      await page.evaluate(wide => {
+        document.documentElement.style.fontSize = '200%';
+        const sheet = document.styleSheets[0];
+        if (wide) for (const rule of ['body, body * { font-family: monospace, monospace !important; letter-spacing: .12em !important; }', ':has(> .mc) { overflow-wrap: normal !important; }']) sheet.insertRule(rule, sheet.cssRules.length);
+        document.querySelectorAll('details').forEach(d => { d.open = true; });
+      }, wide);
+      await expect(banner(page)).toHaveClass(/mc-sheet/);
+      await expect(page.locator('.mc-embed')).toBeVisible();
+      // The page, and every element of the banner, the dialog and the placeholder: its content is no wider than itself.
+      const check = async part => cut.push(...(await page.evaluate(() => [document.documentElement, ...document.querySelectorAll('.mc, .mc *')]
+        .filter(el => el.clientWidth && el.scrollWidth > el.clientWidth)
+        .map(el => `${el.className || el.localName} ${el.scrollWidth} > ${el.clientWidth}`))).map(x => `${where} ${part}: ${x}`));
+      await check('page');
+      await page.evaluate(() => window.MelioraConsent.open());
+      await page.evaluate(() => document.querySelectorAll('#mc-dialog details').forEach(d => { d.open = true; }));
+      await check('dialog');
+    }
+    expect(cut).toEqual([]);
+  });
+}
 
 test('forced colors (Windows contrast themes): a switch that is on looks different from one that is off', async ({page, browserName}) => {
   test.skip(browserName === 'webkit', 'WebKit has no forced colors');
@@ -774,6 +790,7 @@ test.describe('with the Meliora accessibility panel', () => {
       await page.reload();
       await expect(banner(page)).toBeVisible();
       await page.evaluate(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))));
+      expect(await page.evaluate(() => getComputedStyle(document.documentElement).fontSize)).toBe(`${16 * scale}px`);
       const [b, fab] = await Promise.all([banner(page).boundingBox(), page.locator('.a11y-fab').boundingBox()]);
       expect(intersects(b, fab), `${width}px, ${scale * 100}% text, ${lang}`).toBe(false);
       expect(b.height, `banner height at ${width}px, ${scale * 100}%`).toBeLessThanOrEqual(800 / 2 + 1);
@@ -781,21 +798,57 @@ test.describe('with the Meliora accessibility panel', () => {
     }
   });
 
+  test('the “saved” message is readable and never covers the accessibility button, in every language', async ({page}) => {
+    test.setTimeout(90000);
+    await page.addInitScript(() => { try { const scale = Number(new URLSearchParams(location.search).get('scale')); localStorage.setItem('meliora.a11y', JSON.stringify({scale})); } catch {} });
+    for (const {width, scale} of [{width: 1280, scale: 1}, {width: 375, scale: 1}, {width: 320, scale: 2}]) {
+      await page.setViewportSize({width, height: 640});
+      for (const lang of LANGS) {
+        const where = `${width}px, ${scale * 100}% text, ${lang}`;
+        await page.goto(`${PANEL}?lang=${lang}&scale=${scale}`);
+        await banner(page).locator('.mc-btn').first().click();
+        await expect(page.locator('.mc-status'), where).not.toBeEmpty();
+        // All in one go: the message goes away after 2.5 seconds.
+        const seen = await page.evaluate(() => {
+          const el = document.querySelector('.mc-status'), c = getComputedStyle(el);
+          const box = e => { const r = e.getBoundingClientRect(); return {x: r.x, y: r.y, width: r.width, height: r.height}; };
+          return {
+            rem: getComputedStyle(document.documentElement).fontSize, text: el.textContent, message: box(el), button: box(document.querySelector('.a11y-fab')),
+            cut: el.scrollWidth > el.clientWidth, lines: Math.round((el.clientHeight - parseFloat(c.paddingTop) - parseFloat(c.paddingBottom)) / parseFloat(c.lineHeight)),
+          };
+        });
+        expect(seen, where).toMatchObject({rem: `${16 * scale}px`, text: expect.stringMatching(/./), cut: false});
+        expect(intersects(seen.message, seen.button), where).toBe(false);
+        expect(seen.lines, `${where}: lines`).toBeGreaterThanOrEqual(1);
+        expect(seen.lines, `${where}: lines`).toBeLessThanOrEqual(5);
+        await page.evaluate(() => localStorage.clear());
+      }
+    }
+  });
+
   test('320px at 200% text: links focused with Tab are never hidden behind the banner', async ({page}) => {
+    test.setTimeout(60000);
     await page.setViewportSize({width: 320, height: 640});
     await page.addInitScript(() => { if (!localStorage.getItem('meliora.a11y')) localStorage.setItem('meliora.a11y', JSON.stringify({scale: 2})); });
     await page.goto(PANEL);
     await expect(banner(page)).toHaveClass(/mc-sheet/);
-    for (let i = 0; i < 24; i++) {
-      await page.keyboard.press('Tab');
-      const hidden = await page.evaluate(() => {
-        const el = document.activeElement;
-        if (!el.closest('main')) return null;
-        const a = el.getBoundingClientRect(), b = document.querySelector('.mc-banner').getBoundingClientRect();
-        return a.bottom > b.top + 1 ? `${el.textContent} bottom ${Math.round(a.bottom)} > banner top ${Math.round(b.top)}` : null;
-      });
-      expect(hidden).toBeNull();
+    expect(await page.evaluate(() => getComputedStyle(document.documentElement).fontSize)).toBe('32px');
+    let links = 0;
+    for (const key of ['Tab', 'Shift+Tab']) {
+      for (let i = 0; i < 24; i++) {
+        await page.keyboard.press(key);
+        // Where the link is once the page has stopped scrolling (the demo page scrolls smoothly).
+        const place = await page.evaluate(async () => {
+          for (let y = -1, still = 0; still < 8;) { await new Promise(r => requestAnimationFrame(r)); if (scrollY === y) still++; else { y = scrollY; still = 0; } }
+          const el = document.activeElement;
+          if (!el.matches('main a')) return null;
+          const a = el.getBoundingClientRect(), b = document.querySelector('.mc-banner').getBoundingClientRect();
+          return a.top >= -1 && a.bottom <= b.top + 1 ? 'in view' : `${el.textContent}: ${Math.round(a.top)} to ${Math.round(a.bottom)}, banner from ${Math.round(b.top)}`;
+        });
+        if (place) { links++; expect(place, key).toBe('in view'); }
+      }
     }
+    expect(links).toBeGreaterThan(20);
   });
 
   test('one tag each: settings from data- attributes, and each loads its own stylesheet', async ({page}) => {
