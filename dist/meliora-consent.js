@@ -1,5 +1,5 @@
-/*! Meliora Consent 0.2.0 — https://github.com/melioradev/meliora-consent
-    Made by Meliora Novotech Ltd (https://melioranovotech.com). License: MIT with visible attribution, see LICENSE.
+/*! Meliora Consent 0.3.0 — https://github.com/melioradev/meliora-consent
+    Made by Meliora (https://melioranovotech.com). License: MIT with visible attribution, see LICENSE.
     One-file build of src/ — don't edit; run `node scripts/build.mjs`. */
 /* One-file install: settings from this script tag's data- attributes, and the stylesheet that sits next to this file.
      <script src="…/dist/meliora-consent.min.js" data-policy="/privacy/" data-categories="analytics marketing"></script>
@@ -33,6 +33,7 @@
     link.rel = 'stylesheet';
     link.href = script.src.replace(/\.js(?=$|[?#])/, '.css'); // meliora-consent.min.js → meliora-consent.min.css
     link.setAttribute('blocking', 'render');
+    if (script.nonce) link.nonce = script.nonce; // for a Content-Security-Policy that works with nonces
     script.after(link);
   }
 })();
@@ -56,17 +57,20 @@
   const maxAge = (Number(config.renewAfterDays) || 365) * 864e5;
 
   // A stored choice counts only for the current policy version, with every configured category answered, and while recent.
-  let record = null;
-  try { record = JSON.parse(localStorage.getItem(KEY) || 'null'); } catch { /* storage blocked: undecided */ }
-  // With `cookieDomain`, a choice made on another subdomain arrives as the meliora_consent cookie.
-  if (!record && config.cookieDomain) {
-    const match = document.cookie.match(/(?:^|; )meliora_consent=([^;]*)/);
-    try { record = match ? JSON.parse(decodeURIComponent(match[1])) : null; } catch { record = null; }
-  }
-  const valid = record && typeof record === 'object' && record.v === 1 && record.policy === policy
+  const valid = record => record && typeof record === 'object' && record.v === 1 && record.policy === policy
     && record.choices && configured.every(c => typeof record.choices[c] === 'boolean')
     && Date.now() - Date.parse(record.ts) < maxAge;
-  state.record = valid ? record : null;
+  // With `cookieDomain`, a choice made on another subdomain arrives as the meliora_consent cookie. The newest choice counts:
+  // withdrawing on one subdomain must win over an older "accept" stored on this one.
+  function read() {
+    const found = [];
+    try { found.push(JSON.parse(localStorage.getItem(KEY))); } catch { /* storage blocked: undecided */ }
+    if (config.cookieDomain) {
+      try { found.push(JSON.parse(decodeURIComponent(document.cookie.match(/(?:^|; )meliora_consent=([^;]*)/)[1]))); } catch { /* no such cookie */ }
+    }
+    return found.filter(valid).sort((a, b) => Date.parse(b.ts) - Date.parse(a.ts))[0] || null;
+  }
+  state.record = read();
 
   // Effective choices. A GPC signal that appeared after the choice was made turns marketing off.
   const effective = rec => {
@@ -98,7 +102,7 @@
     if (consentMode) window.gtag('consent', 'update', signals(choices));
   }
   if (state.record) apply(state.choices); else html.dataset.consent = '';
-  Object.assign(state, {apply, effective, signals, consentMode});
+  Object.assign(state, {read, apply, effective, signals, consentMode});
 })();
 
 /*! Meliora Consent — https://github.com/melioradev/meliora-consent — MIT with visible attribution, see LICENSE. */
@@ -303,8 +307,8 @@ window.MelioraConsentI18n = {
 (() => {
   const start = () => {
 /*! Meliora Consent — https://github.com/melioradev/meliora-consent
-    Made by Meliora Novotech Ltd (https://melioranovotech.com). License: MIT with visible attribution. The
-    "Made by Meliora Novotech Ltd" credit in the cookie settings dialog must stay. See LICENSE.
+    Made by Meliora (https://melioranovotech.com). License: MIT with visible attribution. The "Made by Meliora"
+    credit in the cookie settings dialog, with its link, must stay. See LICENSE.
 
    meliora-consent-boot.js has already read the stored choice and set the Consent Mode defaults.
    This file builds the banner and the settings dialog, releases tagged scripts and embeds, and
@@ -315,7 +319,6 @@ window.MelioraConsentI18n = {
   if (!S || !I18N || !S.configured.length) return;
   const {KEY, config, configured} = S;
   const html = document.documentElement;
-  const REPO_URL = 'https://github.com/melioradev/meliora-consent';
   const SITE_URL = 'https://melioranovotech.com';
 
   /* ---------- language: the banner is page content, so it follows <html lang> ---------- */
@@ -334,9 +337,12 @@ window.MelioraConsentI18n = {
   const uuid = () => (crypto.randomUUID ? crypto.randomUUID()
     : '10000000-1000-4000-8000-100000000000'.replace(/[018]/g, c => (c ^ (crypto.getRandomValues(new Uint8Array(1))[0] & (15 >> (c / 4)))).toString(16)));
 
-  // "Accept all" never turns marketing on while the browser sends Global Privacy Control.
-  const all = on => Object.fromEntries(configured.map(c => [c, on && !(S.gpc && c === 'marketing')]));
-  const allowed = list => String(list || '').split(/\s+/).filter(Boolean).every(c => S.choices[c] === true);
+  // "Accept all" never turns marketing on while the browser sends Global Privacy Control (nor off, if its own switch turned it on).
+  const all = on => Object.fromEntries(configured.map(c => [c, on && !(S.gpc && c === 'marketing' && !S.choices.marketing)]));
+  // The categories a tag names. A tag that names none, or one the config doesn't list, stays blocked.
+  const named = el => el.dataset.consent.split(/\s+/).filter(Boolean);
+  const canAsk = el => named(el).length > 0 && named(el).every(c => configured.includes(c));
+  const allowed = el => canAsk(el) && named(el).every(c => S.choices[c] === true);
 
   /* ---------- status message (also a live region) ---------- */
   const status = document.createElement('p');
@@ -481,12 +487,18 @@ window.MelioraConsentI18n = {
         </ul>
         <div class="mc-buttons">${button('save', t('save'))}${button('reject', t('rejectAll'))}${button('accept', t('acceptAll'))}</div>
         ${policyHref ? `<p class="mc-policy"><a href="${esc(policyHref)}">${esc(t('policy'))}</a></p>` : ''}
-        <p class="mc-credit">${esc(t('madeBy')).replace('{name}', `<a href="${REPO_URL}" rel="noopener">Meliora Novotech Ltd</a>`)} · <a href="${SITE_URL}" rel="noopener">melioranovotech.com</a></p>
+        <p class="mc-credit">${esc(t('madeBy')).replace('{name}', `<a href="${SITE_URL}" rel="noopener" lang="en">Meliora</a>`)}</p>
       </div>`;
+    // A press and release on the backdrop closes. Dragging out of the dialog (selecting text) doesn't lose the open choices.
+    const outside = event => {
+      const r = dialog.getBoundingClientRect();
+      return event.clientX < r.left || event.clientX > r.right || event.clientY < r.top || event.clientY > r.bottom;
+    };
+    let pressedOutside = false;
+    dialog.addEventListener('pointerdown', event => { pressedOutside = event.target === dialog && outside(event); });
     dialog.addEventListener('click', event => {
-      if (event.target === dialog) { // the backdrop
-        const r = dialog.getBoundingClientRect();
-        if (event.clientX < r.left || event.clientX > r.right || event.clientY < r.top || event.clientY > r.bottom) dialog.close();
+      if (event.target === dialog) {
+        if (pressedOutside && outside(event)) dialog.close();
         return;
       }
       const toggle = event.target.closest('[data-cat]');
@@ -508,11 +520,16 @@ window.MelioraConsentI18n = {
     document.body.append(dialog);
   }
 
+  function showChoices() {
+    for (const c of configured) dialog.querySelector(`[data-cat="${c}"]`).setAttribute('aria-pressed', String(S.choices[c] === true));
+    // "Marketing cookies are off" isn't true once the visitor turned them on with their own switch.
+    dialog.querySelector('.mc-gpc')?.toggleAttribute('hidden', S.choices.marketing === true);
+  }
   function openDialog(from) {
     if (!dialog) buildDialog();
     if (dialog.open) return;
     opener = from instanceof HTMLElement && from !== document.body ? from : null;
-    for (const c of configured) dialog.querySelector(`[data-cat="${c}"]`).setAttribute('aria-pressed', String(S.choices[c] === true));
+    showChoices();
     dialog.showModal();
     dialog.querySelector('#mc-dialog-title').focus();
   }
@@ -521,7 +538,7 @@ window.MelioraConsentI18n = {
   function release() {
     // Tagged scripts, in document order. Ones without `async` keep their order (async = false).
     for (const old of document.querySelectorAll('script[type="text/plain"][data-consent]')) {
-      if (!allowed(old.dataset.consent)) continue;
+      if (!allowed(old)) continue;
       const script = document.createElement('script');
       for (const {name, value} of [...old.attributes]) if (!['type', 'data-type', 'nonce'].includes(name)) script.setAttribute(name, value);
       script.type = old.dataset.type || 'text/javascript';
@@ -531,15 +548,15 @@ window.MelioraConsentI18n = {
       old.replaceWith(script);
     }
     for (const iframe of document.querySelectorAll('iframe[data-consent][data-src]')) {
-      if (allowed(iframe.dataset.consent)) showEmbed(iframe); else placeholder(iframe);
+      if (allowed(iframe)) showEmbed(iframe); else placeholder(iframe);
     }
   }
 
   function placeholder(iframe) {
     if (iframe.previousElementSibling?.classList.contains('mc-embed')) return;
     iframe.hidden = true;
-    const cats = iframe.dataset.consent.split(/\s+/).filter(c => configured.includes(c));
-    const category = joinList(cats.map(c => t('inline')[c]));
+    const cats = named(iframe);
+    const category = joinList(cats.map(c => t('inline')[c] || c));
     let provider = iframe.dataset.provider || '';
     if (!provider) { try { provider = new URL(iframe.dataset.src, location.href).hostname.replace(/^www\./, ''); } catch { /* keep empty */ } }
     const box = document.createElement('div');
@@ -551,7 +568,7 @@ window.MelioraConsentI18n = {
     if (w > 0 && h > 0) { box.style.aspectRatio = `${w} / ${h}`; box.style.maxInlineSize = `${w}px`; }
     box.innerHTML = `${iframe.title ? `<p class="mc-embed-title">${esc(iframe.title)}</p>` : ''}
       <p>${esc(fill(t('embedText'), {provider, category}))}</p>
-      <div class="mc-buttons">${button('allow', fill(t('embedAllow'), {category}))}${button('settings', t('settingsTitle'), ' aria-haspopup="dialog" aria-controls="mc-dialog"')}</div>`;
+      <div class="mc-buttons">${canAsk(iframe) ? button('allow', fill(t('embedAllow'), {category})) : ''}${button('settings', t('settingsTitle'), ' aria-haspopup="dialog" aria-controls="mc-dialog"')}</div>`;
     box.addEventListener('click', event => {
       const control = event.target.closest('[data-mc]');
       if (!control) return;
@@ -573,32 +590,39 @@ window.MelioraConsentI18n = {
     if (hadFocus) iframe.focus();
   }
 
-  /* ---------- withdrawing: delete the category's declared first-party cookies and storage keys ---------- */
+  /* ---------- refused categories: delete their declared first-party cookies and storage keys ---------- */
   function expire(name) {
     const parts = location.hostname.split('.');
     const domains = [''];
     for (let i = 0; i < parts.length - 1; i++) domains.push(`; domain=.${parts.slice(i).join('.')}`);
-    for (const domain of domains) document.cookie = `${name}=; expires=Thu, 01 Jan 1970 00:00:00 GMT; path=/${domain}`;
+    const secure = location.protocol === 'https:' ? '; Secure' : ''; // __Secure- and __Host- names need it
+    for (const domain of domains) document.cookie = `${name}=; expires=Thu, 01 Jan 1970 00:00:00 GMT; path=/${domain}${secure}`;
   }
+  const patterns = entry => (entry?.cookies || []).flatMap(c => String(c.name || '').split(/\s*,\s*/).filter(Boolean));
+  const matches = (list, name) => list.some(p => (p.endsWith('*') ? name.startsWith(p.slice(0, -1)) : name === p));
   function forget(cats) {
-    const names = document.cookie ? document.cookie.split('; ').map(c => c.split('=')[0]) : [];
-    for (const c of cats) {
-      const entry = config.categories[c] || {};
-      for (const cookie of entry.cookies || []) {
-        for (const pattern of String(cookie.name || '').split(/\s*,\s*/).filter(Boolean)) {
-          (pattern.endsWith('*') ? names.filter(n => n.startsWith(pattern.slice(0, -1))) : [pattern]).forEach(expire);
-        }
-      }
-      for (const key of entry.storageKeys || []) { try { localStorage.removeItem(key); } catch { /* blocked */ } }
+    // A cookie that is also listed as necessary, or under a category that stays on, is still in use.
+    const kept = [config.necessary, ...configured.filter(c => !cats.includes(c)).map(c => config.categories[c])];
+    const gone = cats.map(c => config.categories[c]);
+    const keptCookies = kept.flatMap(patterns), goneCookies = gone.flatMap(patterns);
+    let present = [];
+    try { present = document.cookie.split('; ').map(c => c.split('=')[0]); } catch { /* cookies blocked */ }
+    for (const name of present) {
+      if (matches(goneCookies, name) && !matches(keptCookies, name)) expire(name);
+    }
+    const keptKeys = kept.flatMap(entry => entry?.storageKeys || []);
+    for (const key of gone.flatMap(entry => entry?.storageKeys || [])) {
+      if (!keptKeys.includes(key)) try { localStorage.removeItem(key); } catch { /* blocked */ }
     }
   }
+  const refused = () => configured.filter(c => !S.choices[c]);
 
   /* ---------- saving a choice ---------- */
   function writeCookie(record) {
     if (!config.cookieDomain) return;
     const days = Number(config.renewAfterDays) || 365;
     const secure = location.protocol === 'https:' ? '; Secure' : '';
-    document.cookie = `meliora_consent=${encodeURIComponent(JSON.stringify(record))}; domain=${config.cookieDomain}; path=/; max-age=${Math.round(days * 86400)}; SameSite=Lax${secure}`;
+    try { document.cookie = `meliora_consent=${encodeURIComponent(JSON.stringify(record))}; domain=${config.cookieDomain}; path=/; max-age=${Math.round(days * 86400)}; SameSite=Lax${secure}`; } catch { /* cookies blocked */ }
   }
   function log(record) {
     if (!config.logEndpoint || !navigator.sendBeacon) return;
@@ -607,34 +631,54 @@ window.MelioraConsentI18n = {
   }
 
   function decide(next, method) {
-    const before = S.record ? {...S.choices} : null;
     const record = {
       v: 1, id: S.record?.id || uuid(), policy: String(config.policyVersion ?? ''), ts: new Date().toISOString(),
       method, gpc: S.gpc, choices: Object.fromEntries(configured.map(c => [c, next[c] === true])),
     };
     try { localStorage.setItem(KEY, JSON.stringify(record)); } catch { /* lasts for this page view only */ }
     writeCookie(record);
+    log(record);
+    if (!follow(record)) return;
+    if (dialog?.open) dialog.close();
+    announce(t('saved'));
+  }
+
+  // Apply a choice made here or in another tab. Returns false when the page reloads.
+  function follow(record) {
+    const before = S.choices;
     S.record = record;
     S.choices = S.effective(record);
     S.apply(S.choices);
     if (S.consentMode) window.dataLayer.push({event: 'meliora_consent_update', meliora_consent: {...S.choices}});
-    document.dispatchEvent(new CustomEvent('meliora-consent', {detail: {choices: {...S.choices}, method, gpc: S.gpc}}));
-    log(record);
-    // A script that has run can't be unloaded: delete what the withdrawn categories left behind, then reload.
-    const withdrawn = before ? configured.filter(c => before[c] && !S.choices[c]) : [];
-    if (withdrawn.length) { forget(withdrawn); location.reload(); return; }
+    document.dispatchEvent(new CustomEvent('meliora-consent', {detail: {choices: {...S.choices}, method: record.method, gpc: S.gpc}}));
+    // Also when nothing was on a moment ago: an earlier choice, or a page from before the banner, may have left cookies behind.
+    forget(refused());
+    // A script that has run can't be unloaded, so withdrawing reloads the page.
+    if (configured.some(c => before[c] && !S.choices[c])) { location.reload(); return false; }
     release();
-    const bannerHadFocus = removeBanner();
-    if (dialog?.open) dialog.close();
-    announce(t('saved'));
-    if (bannerHadFocus) focusMain();
+    if (removeBanner()) focusMain();
+    return true;
   }
+
+  // One choice for every tab: follow it when another tab saves it, or when this page returns from the back/forward cache.
+  function sync() {
+    const record = S.read();
+    if (!record || record.ts === S.record?.ts) return;
+    if (follow(record) && dialog?.open) showChoices();
+  }
+  addEventListener('storage', event => { if (event.key === KEY) sync(); });
+  addEventListener('pageshow', event => { if (event.persisted) sync(); });
 
   /* ---------- start ---------- */
   for (const control of document.querySelectorAll('[data-consent-open]')) {
     control.hidden = false;
     control.addEventListener('click', event => { event.preventDefault(); openDialog(control); });
   }
+  for (const el of document.querySelectorAll('script[type="text/plain"][data-consent], iframe[data-consent][data-src]')) {
+    if (!canAsk(el)) console.warn(`Meliora Consent: this stays blocked, because data-consent="${el.dataset.consent}" isn't one of the configured categories (${configured.join(', ')}).`, el);
+  }
+  // Scripts often write their cookies once more while the page unloads, so a withdrawn category is cleaned up here as well.
+  if (S.record) forget(refused());
   release();
   if (!S.record) buildBanner();
 
@@ -645,7 +689,7 @@ window.MelioraConsentI18n = {
     reset: () => {
       try { localStorage.removeItem(KEY); } catch { /* blocked */ }
       if (config.cookieDomain) document.cookie = `meliora_consent=; expires=Thu, 01 Jan 1970 00:00:00 GMT; path=/; domain=${config.cookieDomain}`;
-      forget(configured.filter(c => S.choices[c]));
+      forget(configured);
       location.reload();
     },
   };

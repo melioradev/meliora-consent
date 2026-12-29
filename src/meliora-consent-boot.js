@@ -17,17 +17,20 @@
   const maxAge = (Number(config.renewAfterDays) || 365) * 864e5;
 
   // A stored choice counts only for the current policy version, with every configured category answered, and while recent.
-  let record = null;
-  try { record = JSON.parse(localStorage.getItem(KEY) || 'null'); } catch { /* storage blocked: undecided */ }
-  // With `cookieDomain`, a choice made on another subdomain arrives as the meliora_consent cookie.
-  if (!record && config.cookieDomain) {
-    const match = document.cookie.match(/(?:^|; )meliora_consent=([^;]*)/);
-    try { record = match ? JSON.parse(decodeURIComponent(match[1])) : null; } catch { record = null; }
-  }
-  const valid = record && typeof record === 'object' && record.v === 1 && record.policy === policy
+  const valid = record => record && typeof record === 'object' && record.v === 1 && record.policy === policy
     && record.choices && configured.every(c => typeof record.choices[c] === 'boolean')
     && Date.now() - Date.parse(record.ts) < maxAge;
-  state.record = valid ? record : null;
+  // With `cookieDomain`, a choice made on another subdomain arrives as the meliora_consent cookie. The newest choice counts:
+  // withdrawing on one subdomain must win over an older "accept" stored on this one.
+  function read() {
+    const found = [];
+    try { found.push(JSON.parse(localStorage.getItem(KEY))); } catch { /* storage blocked: undecided */ }
+    if (config.cookieDomain) {
+      try { found.push(JSON.parse(decodeURIComponent(document.cookie.match(/(?:^|; )meliora_consent=([^;]*)/)[1]))); } catch { /* no such cookie */ }
+    }
+    return found.filter(valid).sort((a, b) => Date.parse(b.ts) - Date.parse(a.ts))[0] || null;
+  }
+  state.record = read();
 
   // Effective choices. A GPC signal that appeared after the choice was made turns marketing off.
   const effective = rec => {
@@ -59,5 +62,5 @@
     if (consentMode) window.gtag('consent', 'update', signals(choices));
   }
   if (state.record) apply(state.choices); else html.dataset.consent = '';
-  Object.assign(state, {apply, effective, signals, consentMode});
+  Object.assign(state, {read, apply, effective, signals, consentMode});
 })();

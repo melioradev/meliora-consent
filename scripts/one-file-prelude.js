@@ -30,6 +30,7 @@
     link.rel = 'stylesheet';
     link.href = script.src.replace(/\.js(?=$|[?#])/, '.css'); // meliora-consent.min.js → meliora-consent.min.css
     link.setAttribute('blocking', 'render');
+    if (script.nonce) link.nonce = script.nonce; // for a Content-Security-Policy that works with nonces
     script.after(link);
   }
 })();

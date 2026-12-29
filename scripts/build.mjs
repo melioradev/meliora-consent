@@ -13,7 +13,7 @@ const [prelude, boot, i18n, menu, css] = await Promise.all([
 ]);
 
 const header = `/*! Meliora Consent ${version} — https://github.com/melioradev/meliora-consent
-    Made by Meliora Novotech Ltd (https://melioranovotech.com). License: MIT with visible attribution, see LICENSE.
+    Made by Meliora (https://melioranovotech.com). License: MIT with visible attribution, see LICENSE.
     One-file build of src/ — don't edit; run \`node scripts/build.mjs\`. */\n`;
 const js = `${header}${prelude}\n${boot}\n${i18n}\n(() => {\n  const start = () => {\n${menu}\n  };\n  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start, {once: true}); else start();\n})();\n`;
 const files = {'dist/meliora-consent.js': js, 'dist/meliora-consent.css': css};
