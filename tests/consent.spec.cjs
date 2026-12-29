@@ -568,9 +568,11 @@ test('Tab and Shift+Tab in the dialog never leave the focus hidden behind its he
     for (const key of ['Shift+Tab', 'Tab']) {
       for (let i = 0; i < 16; i++) {
         await page.keyboard.press(key);
-        const hidden = await page.evaluate(() => {
+        const hidden = await page.evaluate(async () => {
           const el = document.activeElement;
           if (!el.closest('.mc-body')) return null;
+          // Where it is once the dialog has stopped scrolling: WebKit scrolls to the focused element a moment later.
+          for (let y = NaN, still = 0; still < 8;) { await new Promise(r => requestAnimationFrame(r)); const {top} = el.getBoundingClientRect(); if (top === y) still++; else { y = top; still = 0; } }
           // At least half of it is on screen, and nothing covers that part. (Firefox doesn't scroll a control that is partly visible.)
           const r = el.getBoundingClientRect(), area = document.querySelector('#mc-dialog').getBoundingClientRect();
           const top = Math.max(r.top, area.top), bottom = Math.min(r.bottom, area.bottom);
