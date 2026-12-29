@@ -261,7 +261,7 @@ The optional consent log stores the same record without IP address or user agent
 - Focus is never hidden behind the banner or the dialog's title bar (WCAG 2.2, 2.4.11), and a spacer at the end of the page lets the last content scroll above it.
 - Every button is at least 44×44 px, and the banner is never more than half the screen high.
 
-Tested with axe, the keyboard, 200% text at 320px, forced colors and right-to-left languages, in Chromium and Firefox. Please report anything that doesn't work with your browser or assistive technology in [Issues](https://github.com/melioradev/meliora-consent/issues).
+Tested with axe, the keyboard, 200% text at 320px, forced colors and right-to-left languages, in Chromium, Firefox and WebKit (forced colors not in WebKit, which has none). Please report anything that doesn't work with your browser or assistive technology in [Issues](https://github.com/melioradev/meliora-consent/issues).
 
 A cookie banner doesn't make a site compliant on its own, and nothing here is legal advice. Check your cookie list and wording with someone who knows the law where your visitors are.
 
