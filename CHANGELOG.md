@@ -8,7 +8,7 @@
 
 **A "no" now holds everywhere**
 
-- **Other tabs:** a choice made in one tab applies in the site's other open tabs. If it turns off something that is running there, that tab reloads too. A page brought back by the Back button follows the newest choice as well.
+- **Other tabs:** a choice made in one tab applies in the site's other open tabs. If it turns off something that is running there, that tab reloads too. A tab where the visitor has unsaved input isn't reloaded; what already runs there stops at its next page load. A page brought back by the Back button follows the newest choice as well.
 - **Leftovers:** "Reject all" also deletes the declared cookies and storage keys of an *earlier* yes, for example when the banner asks again after a new policy version. Cookies that a script writes again while the page closes are removed on the next page.
 - **Subdomains:** with `cookieDomain`, withdrawing on one subdomain now wins over an older "accept" stored on another. Before, scripts kept running there.
 - **Tags with an empty `data-consent`** ran before any choice. They now stay blocked. So do tags whose category isn't configured, and the console names them. A placeholder for such an embed no longer offers an "Allow" button that stored a refusal and closed the banner.

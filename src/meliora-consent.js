@@ -336,7 +336,7 @@
   }
 
   // Apply a choice made here or in another tab. Returns false when the page reloads.
-  function follow(record) {
+  function follow(record, keepPage = false) {
     const before = S.choices;
     S.record = record;
     S.choices = S.effective(record);
@@ -346,17 +346,28 @@
     // Also when nothing was on a moment ago: an earlier choice, or a page from before the banner, may have left cookies behind.
     forget(refused());
     // A script that has run can't be unloaded, so withdrawing reloads the page.
-    if (configured.some(c => before[c] && !S.choices[c])) { location.reload(); return false; }
+    if (!keepPage && configured.some(c => before[c] && !S.choices[c])) { location.reload(); return false; }
     release();
     if (removeBanner()) focusMain();
     return true;
   }
 
+  // Input that a reload would lose: a field the visitor edited and hasn't sent, or one that isn't at its default (the browser
+  // may have filled it in again). Both, because frameworks can keep the default equal to the value.
+  const edited = new Set();
+  addEventListener('input', event => edited.add(event.target), true);
+  for (const done of ['submit', 'reset']) addEventListener(done, event => edited.forEach(el => { if (el.form === event.target) edited.delete(el); }), true);
+  const isChanged = el => (el.type === 'checkbox' || el.type === 'radio' ? el.checked !== el.defaultChecked
+    : el.options ? el.selectedIndex !== el.cloneNode(true).selectedIndex // a copy of a <select> starts at its default
+      : el.value !== el.defaultValue);
+  const hasUnsaved = () => [...edited].some(el => el.isConnected)
+    || [...document.querySelectorAll('input:not([type="range"], [type="color"]), textarea, select')].some(isChanged);
+
   // One choice for every tab: follow it when another tab saves it, or when this page returns from the back/forward cache.
   function sync() {
     const record = S.read();
     if (!record || record.ts === S.record?.ts) return;
-    if (follow(record) && dialog?.open) showChoices();
+    if (follow(record, hasUnsaved()) && dialog?.open) showChoices();
   }
   addEventListener('storage', event => { if (event.key === KEY) sync(); });
   addEventListener('pageshow', event => { if (event.persisted) sync(); });

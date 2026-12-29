@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en" dir="ltr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>A form in another tab</title>
+<script src="/demo/config.js"></script>
+<script src="/dist/meliora-consent.js"></script>
+<script type="text/plain" data-consent="analytics" src="/demo/analytics.js"></script>
+</head>
+<body>
+<main id="main"><h1>A form in another tab</h1>
+<form action="/tests/fixtures/form.html">
+  <label>Text <input id="text" autocomplete="off"></label>
+  <label>Message <textarea id="area" autocomplete="off">Hello</textarea></label>
+  <label>Choice <select id="choice" autocomplete="off"><option disabled>Choose</option><option>a</option><option>b</option></select></label>
+  <label>Several <select multiple autocomplete="off"><option selected>a</option><option>b</option></select></label>
+  <label><input type="checkbox" id="check" autocomplete="off"> Check</label>
+  <label><input type="radio" name="r" checked autocomplete="off"> One</label>
+  <label><input type="radio" name="r" id="radio" autocomplete="off"> Two</label>
+  <label>Range <input type="range"></label>
+  <label>Color <input type="color"></label>
+  <input type="hidden" name="token" value="1">
+  <button id="send">Send</button>
+</form>
+<div id="rich" contenteditable="true" role="textbox" aria-label="Rich text"></div>
+</main>
+</body>
+</html>

@@ -7,7 +7,7 @@
   const SRC = 'https://cdn.jsdelivr.net/npm/meliora-consent@0.3.0/dist/meliora-consent.min.js';
   const attr = value => String(value).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
   const today = new Date().toISOString().slice(0, 10);
-  if (!form.elements.version.value) form.elements.version.value = today;
+  if (!form.elements.version.value) form.elements.version.defaultValue = today; // a default, not something the visitor typed
 
   function build() {
     const f = form.elements;

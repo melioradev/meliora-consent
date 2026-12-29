@@ -359,6 +359,54 @@ test('two tabs: a choice in one applies in the other, and so does withdrawing it
   expect(await cookieNames(page)).toEqual([]);
 });
 
+test('two tabs: withdrawing in one doesn’t reload the other while it has unsaved input', async ({page}) => {
+  await page.goto('/');
+  await banner(page).getByRole('button', {name: 'Accept all'}).click();
+  await expect.poll(() => ran(page)).toEqual(ALL_ON);
+  const other = await page.context().newPage();
+  const form = '/tests/fixtures/form.html';
+  const YES_AGAIN = () => page.evaluate(() => { // a new yes, saved by the first tab
+    const old = JSON.parse(localStorage.getItem('meliora.consent'));
+    localStorage.setItem('meliora.consent', JSON.stringify({...old, ts: new Date().toISOString(), choices: {functional: true, analytics: true, marketing: true}}));
+  });
+  const withdraw = () => page.evaluate(() => {
+    const old = JSON.parse(localStorage.getItem('meliora.consent'));
+    localStorage.setItem('meliora.consent', JSON.stringify({...old, ts: new Date().toISOString(), choices: {functional: true, analytics: false, marketing: false}}));
+  });
+  const cases = {
+    'nothing': [async () => {}, true],
+    'text': [() => other.fill('#text', 'half a message'), false],
+    'a textarea': [() => other.fill('#area', 'half a message'), false],
+    'a select': [() => other.selectOption('#choice', 'b'), false],
+    'a checkbox': [() => other.check('#check'), false],
+    'a radio button': [() => other.check('#radio'), false],
+    'editable content': [() => other.locator('#rich').pressSequentially('hi'), false],
+    'a framework that moves the default along': [async () => { await other.fill('#text', 'typed'); await other.evaluate(() => { document.querySelector('#text').defaultValue = 'typed'; }); }, false],
+    'text the browser put back': [() => other.evaluate(() => { document.querySelector('#text').value = 'restored'; }), false],
+    'a select the browser put back': [() => other.evaluate(() => { document.querySelector('#choice').selectedIndex = 2; }), false],
+    'a sent form': [async () => { await other.fill('#text', 'typed'); await other.evaluate(() => { document.querySelector('#text').defaultValue = 'typed'; addEventListener('submit', e => e.preventDefault()); }); await other.click('#send'); }, true],
+  };
+  for (const [name, [edit, reloads]] of Object.entries(cases)) {
+    await YES_AGAIN();
+    await other.goto(form);
+    await expect.poll(() => ran(other), name).toEqual(['analytics']);
+    await edit();
+    const before = await other.evaluate(() => { window.__samePage = true; return [document.querySelector('#text').value, document.querySelector('#rich').textContent]; });
+    await withdraw();
+    await expect.poll(() => other.evaluate(() => window.MelioraConsent?.has('analytics')).catch(() => null), name).toBe(false);
+    await other.waitForTimeout(250);
+    expect(await other.evaluate(() => !window.__samePage), `${name}: reloaded`).toBe(reloads);
+    expect(await cookieNames(page), name).toEqual([]);
+    expect(await other.evaluate(() => document.documentElement.dataset.consent), name).toBe('functional');
+    if (reloads) { expect(await ran(other), name).toEqual([]); continue; }
+    expect(await other.evaluate(() => [document.querySelector('#text').value, document.querySelector('#rich').textContent]), name).toEqual(before);
+    expect(await other.evaluate(() => window.dataLayer.filter(e => e[0] === 'consent').at(-1)[2].analytics_storage), name).toBe('denied');
+    await other.reload();
+    await other.waitForFunction(() => window.MelioraConsent);
+    expect(await ran(other), `${name}: clean on the next load`).toEqual([]);
+  }
+});
+
 test('back from the back/forward cache: the page follows the choice made meanwhile', async ({page}) => {
   await page.goto('/');
   await expect(banner(page)).toBeVisible();

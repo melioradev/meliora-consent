@@ -243,7 +243,7 @@ The event fires after each choice, also when it was made in another tab. It does
 
 The visitor is asked again when `policyVersion` changes, a category is added, or the choice is older than `renewAfterDays`. If storage is blocked, the choice lasts for the current page only. With `cookieDomain`, the newest choice counts on every subdomain.
 
-A choice made in one tab applies in the site's other open tabs at once. If it turns off something that is running there, that tab reloads too, because a script that has run can't be unloaded.
+A choice made in one tab applies in the site's other open tabs at once. If it turns off something that is running there, that tab reloads too, because a script that has run can't be unloaded. A tab with unsaved input, such as a half-written message, isn't reloaded: it follows the choice, but what already runs there stops only at its next page load.
 
 The optional consent log stores the same record without IP address or user agent ([example Worker](examples/consent-log-worker.mjs)).
 
