@@ -1,0 +1,172 @@
+<!doctype html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Meliora Consent: באנר עוגיות נגיש לכל אתר</title>
+<meta name="description" content="באנר עוגיות חינמי שבו קל לדחות בדיוק כמו לאשר. שום דבר שאינו הכרחי לא פועל לפני שהגולשים מסכימים. נגיש, בעשר שפות, עם Google Consent Mode v2 ובלי תלויות. אפשר לנסות אותו כאן בעמוד.">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Meliora Consent: באנר עוגיות נגיש לכל אתר">
+<meta property="og:description" content="קל לדחות בדיוק כמו לאשר, ושום דבר שאינו הכרחי לא פועל לפני שהגולשים מסכימים. אפשר לנסות אותו כאן בעמוד.">
+<meta property="og:url" content="https://melioradev.github.io/meliora-consent/he/">
+<meta property="og:image" content="https://melioradev.github.io/meliora-consent/docs/screenshots/banner-dark-he.png">
+<link rel="canonical" href="https://melioradev.github.io/meliora-consent/he/">
+<link rel="alternate" hreflang="en" href="https://melioradev.github.io/meliora-consent/">
+<link rel="alternate" hreflang="he" href="https://melioradev.github.io/meliora-consent/he/">
+<link rel="icon" href="../docs/favicon.png" type="image/png">
+<link rel="stylesheet" href="../demo/demo.css">
+<!-- The Hebrew version of ../index.html. Keep the two in step. -->
+<!-- 1. Demo only: language and GPC switches from the URL. -->
+<script src="../demo/setup.js"></script>
+<!-- 2. The site's config (optional: cookie lists for the dialog), then the banner: one file, in <head>, without defer,
+     before any tagged script. It loads its own stylesheet. -->
+<script src="../demo/config.js"></script>
+<script src="../dist/meliora-consent.js"></script>
+<!-- 3. Third-party tags, inert (type="text/plain") until their category is allowed. -->
+<script type="text/plain" data-consent="analytics" src="../demo/analytics.js"></script>
+<script type="text/plain" data-consent="analytics" src="../demo/analytics-init.js"></script>
+<script type="text/plain" data-consent="marketing" src="../demo/marketing.js"></script>
+<script type="text/plain" data-consent="functional" src="../demo/functional.js"></script>
+<!-- 4. Demo only. -->
+<script src="../demo/demo.js" defer></script>
+<script src="../demo/snippet.js" defer></script>
+</head>
+<body>
+<a class="skip" href="#main">דילוג לתוכן הראשי</a>
+<header class="top">
+  <p class="brand"><img src="../docs/favicon.png" width="64" height="64" alt=""><span lang="en" dir="ltr">Meliora Consent</span></p>
+  <nav aria-label="ראשי">
+    <ul class="top-links">
+      <li><a href="#try">נסו אותו</a></li>
+      <li><a href="#install">התקנה</a></li>
+      <li><a href="https://github.com/melioradev/meliora-consent" lang="en">GitHub</a></li>
+      <li><a href="../" lang="en" hreflang="en">English</a></li>
+    </ul>
+  </nav>
+</header>
+<main id="main">
+  <div class="hero">
+    <div class="hero-text">
+      <h1>באנר עוגיות שמקבל גם ״לא״ כתשובה</h1>
+      <p class="lead">שום דבר שאינו הכרחי לא פועל עד שהגולשים מסכימים, ודחייה דורשת לחיצה אחת, בדיוק כמו אישור. חינמי, נגיש ומותקן בשורה אחת.</p>
+    </div>
+    <section class="live" id="demo-live" aria-labelledby="state-title">
+      <h2 id="state-title">מה פועל עכשיו בעמוד</h2>
+      <p class="live-text" data-when="undecided">לחצו על כפתור בבאנר ועקבו אחרי הרשימה.</p>
+      <p class="live-text" data-when="decided" hidden>הבחירה נשמרה בדפדפן הזה. אפשר לשנות אותה בכל רגע.</p>
+      <ul class="live-list">
+        <li>ניתוח שימוש <span class="state" data-tag="analytics" data-on="פועל" data-off="חסום">חסום</span></li>
+        <li>פיקסל פרסום <span class="state" data-tag="marketing" data-on="פועל" data-off="חסום">חסום</span></li>
+        <li>חלון צ׳אט <span class="state" data-tag="functional" data-on="פועל" data-off="חסום">חסום</span></li>
+        <li>סרטון מוטמע <span class="state" data-tag="video" data-on="נטען" data-off="חסום">חסום</span></li>
+      </ul>
+      <p class="live-cookies">עוגיות שנשמרו: <bdi id="demo-cookies" data-none="אין">אין</bdi></p>
+      <details class="live-signals">
+        <summary>מה נמסר לתגים של Google</summary>
+        <pre dir="ltr" id="demo-signals"></pre>
+      </details>
+      <p class="actions" data-when="decided" hidden>
+        <button type="button" class="btn" data-consent-open hidden>שינוי הבחירה</button>
+        <button type="button" class="btn btn-plain" id="demo-reset">התחלה מחדש</button>
+      </p>
+    </section>
+    <p class="actions">
+      <a class="btn" href="#install">הוספה לאתר שלכם</a>
+      <a class="btn btn-plain" href="https://github.com/melioradev/meliora-consent">הקוד ב־GitHub</a>
+    </p>
+  </div>
+
+  <section class="block" id="try" aria-labelledby="try-title">
+    <h2 id="try-title">נסו אותו בדרך שלכם</h2>
+    <p>ניתוח השימוש, הפרסום, הצ׳אט והסרטון בעמוד הזה הם הדמיות לא מזיקות, אז אפשר ללחוץ על הכול.</p>
+    <div class="two">
+      <div>
+        <h3 id="lang-title">בשפה אחרת</h3>
+        <p>הבאנר מופיע בשפת העמוד. בעברית ובערבית הוא מוצג מימין לשמאל.</p>
+        <ul class="chips" aria-labelledby="lang-title">
+          <li><a data-fresh href="../" lang="en">English</a></li>
+          <li><a data-fresh href="../?lang=ar" lang="ar">العربية</a></li>
+          <li><a data-fresh href="../?lang=zh" lang="zh">中文</a></li>
+          <li><a data-fresh href="../?lang=fr" lang="fr">Français</a></li>
+          <li><a data-fresh href="../?lang=de" lang="de">Deutsch</a></li>
+          <li><a data-fresh href="./" lang="he">עברית</a></li>
+          <li><a data-fresh href="../?lang=it" lang="it">Italiano</a></li>
+          <li><a data-fresh href="../?lang=ru" lang="ru">Русский</a></li>
+          <li><a data-fresh href="../?lang=es" lang="es">Español</a></li>
+          <li><a data-fresh href="../?lang=uk" lang="uk">Українська</a></li>
+        </ul>
+        <h3>בצבעים שלכם</h3>
+        <p>הבאנר מקבל את הצבעים של האתר, ולכן מתאים גם לערכת צבעים כהה.</p>
+        <p><button type="button" class="btn btn-plain" id="demo-dark" aria-pressed="false">צבעים כהים</button></p>
+        <h3>עם אות פרטיות</h3>
+        <p>יש דפדפנים שמבקשים מאתרים לא למכור או לשתף מידע (<span lang="en" dir="ltr">Global Privacy Control</span>). במקרה כזה ״אישור הכול״ משאיר את השיווק כבוי. <a data-fresh href="?gpc=1">נסו עם אות פעיל</a>.</p>
+      </div>
+      <div>
+        <h3>עם סרטון או מפה</h3>
+        <p>גם תוכן מוטמע מחכה לאישור. אפשר לאשר רק את סוג העוגיות הזה, במקום שבו נמצא הסרטון.</p>
+        <div class="video">
+          <iframe data-consent="marketing" data-src="../demo/embed.html" data-provider="Example Video" title="סרטון הדגמה" width="560" height="315"></iframe>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="block" aria-labelledby="what">
+    <h2 id="what">מה מקבלים</h2>
+    <ul class="cards">
+      <li><h3>שום דבר לא פועל מוקדם מדי</h3><p>ניתוח שימוש, פרסום, צ׳אט ותוכן מוטמע חסומים עד שמאשרים את הקטגוריה שלהם. התעלמות מהבאנר אינה הסכמה.</p></li>
+      <li><h3>לדחות קל כמו לאשר</h3><p>שני הכפתורים באותו גודל, באותו צבע ובאותו מקום. שום דבר לא מסומן מראש.</p></li>
+      <li><h3>קל לשנות את דעתכם</h3><p>״הגדרות עוגיות״ פותח שוב את הבחירות. כיבוי של קטגוריה מוחק את העוגיות שלה, וכל הלשוניות הפתוחות מתעדכנות.</p></li>
+      <li><h3>מוכן לתגים של Google</h3><p><span lang="en" dir="ltr">Google Consent Mode v2</span> מתחיל כשהכול חסום, ומתעדכן אחרי כל בחירה.</p></li>
+      <li><h3>מתאים לכולם</h3><p>מותאם למקלדת, לקוראי מסך, לטקסט גדול ולטלפונים קטנים, לפי WCAG 2.1 AA.</p></li>
+      <li><h3>לא עוקב אחרי אף אחד</h3><p>סקריפט אחד וקובץ עיצוב אחד, בלי תלויות. הבחירה נשמרת בדפדפן של הגולשים, אלא אם הגדרתם יומן משלכם.</p></li>
+    </ul>
+  </section>
+
+  <section class="block" id="install" aria-labelledby="install-title">
+    <h2 id="install-title">התקנה באתר שלכם</h2>
+    <p>ממלאים את הפרטים ומעתיקים את התוצאה. כדי להציג את רשימת העוגיות בחלון ההגדרות, או לאחסן את הקבצים אצלכם, ראו את <a href="https://github.com/melioradev/meliora-consent#install">ההוראות המלאות (באנגלית)</a>.</p>
+    <div class="two snippet">
+      <form id="snippet-form">
+        <label for="snippet-policy">כתובת מדיניות העוגיות או הפרטיות</label>
+        <input id="snippet-policy" name="policy" dir="ltr" value="/privacy/" autocomplete="off">
+        <label for="snippet-policy-he">כתובת המדיניות בעברית <span class="hint">(לא חובה)</span></label>
+        <input id="snippet-policy-he" name="policyHe" dir="ltr" autocomplete="off" placeholder="/he/privacy/">
+        <label for="snippet-version">גרסת המדיניות <span class="hint">(שינוי שלה ישאל את כולם שוב)</span></label>
+        <input id="snippet-version" name="version" dir="ltr" autocomplete="off">
+        <fieldset>
+          <legend>הקטגוריות שבשימוש באתר</legend>
+          <label><input type="checkbox" name="categories" value="functional"> פונקציונליות (צ׳אט, מפות, הזמנת תורים)</label>
+          <label><input type="checkbox" name="categories" value="analytics" checked> ניתוח שימוש</label>
+          <label><input type="checkbox" name="categories" value="marketing"> שיווק</label>
+        </fieldset>
+        <label><input type="checkbox" name="google" checked> יש באתר תגים של Google ‏(<span lang="en" dir="ltr">Consent Mode v2</span>)</label>
+      </form>
+      <div>
+<pre dir="ltr" tabindex="0" role="region" aria-label="הקוד להתקנה"><code id="snippet-output">&lt;script src="https://cdn.jsdelivr.net/npm/meliora-consent@0.3.0/dist/meliora-consent.min.js"
+        data-policy="/privacy/" data-categories="analytics"&gt;&lt;/script&gt;</code></pre>
+        <button type="button" class="btn" id="snippet-copy">העתקה</button>
+        <p id="snippet-status" role="status" data-copied="הועתק." data-selected="הקוד מסומן: לחצו Ctrl+C (או ⌘C ב־Mac) כדי להעתיק."></p>
+      </div>
+    </div>
+  </section>
+
+  <section class="block" aria-labelledby="cookie-policy">
+    <h2 id="cookie-policy">העוגיות בעמוד ההדגמה הזה</h2>
+    <p>אם מאשרים, ההדמיות שומרות שלוש עוגיות לדוגמה למשך שעה ורשומה אחת באחסון של הדפדפן. גם הבחירה שלכם נשמרת שם. ״התחלה מחדש״ מוחקת את הכול. באתר אמיתי הבאנר מקשר למדיניות העוגיות של האתר.</p>
+  </section>
+
+  <section class="block" aria-labelledby="license-title">
+    <h2 id="license-title">חופשי לשימוש</h2>
+    <p>אפשר להשתמש, לשנות ולשתף, גם בפרויקטים מסחריים. תנאי אחד: באתרים שמשתמשים בו מופיע ״פותח על ידי <span lang="en">Meliora</span>״, עם קישור על השם. חלון הגדרות העוגיות כבר מציג את זה, ורק צריך להשאיר את השורה שם. ראו את <a href="https://github.com/melioradev/meliora-consent/blob/main/LICENSE">הרישיון (באנגלית)</a>.</p>
+    <p>באנר עוגיות לבדו אינו הופך אתר לתואם לחוק, ושום דבר כאן אינו ייעוץ משפטי.</p>
+  </section>
+</main>
+<footer class="bottom">
+  <button type="button" class="btn btn-plain" data-consent-open hidden>הגדרות עוגיות</button>
+  <p><a href="https://github.com/melioradev/meliora-consent">קוד המקור ב־GitHub</a></p>
+  <p><a href="https://melioradev.github.io/meliora-accessibility/" lang="en">Meliora Accessibility</a></p>
+  <p>פותח על ידי <a href="https://melioranovotech.com" lang="en">Meliora</a></p>
+</footer>
+</body>
+</html>

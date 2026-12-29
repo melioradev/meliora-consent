@@ -5,11 +5,11 @@ const AxeBuilder = require('@axe-core/playwright').default;
 const fs = require('node:fs');
 const path = require('node:path');
 
+const {version: VERSION} = require('../package.json');
 const TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'];
 const LANGS = ['en', 'ar', 'zh', 'fr', 'de', 'he', 'it', 'ru', 'es', 'uk'];
 const GATED = /\/demo\/(analytics|analytics-init|marketing|functional)\.js|\/demo\/embed\.html/;
 const PANEL = '/tests/fixtures/panel.html';
-const hasPanel = fs.existsSync(path.resolve(__dirname, '../../meliora-accessibility/src/meliora-a11y.js'));
 const banner = page => page.locator('.mc-banner');
 const dialog = page => page.locator('#mc-dialog');
 const ran = page => page.evaluate(() => window.__demoRan || []);
@@ -275,20 +275,306 @@ test('API: get, has, open and reset', async ({page}) => {
   expect(await ran(page)).toEqual([]);
 });
 
+/* ---------- a "no" holds: leftovers, other tabs, subdomains, mistakes in the tags ---------- */
+
+const YES = {functional: true, analytics: true, marketing: true};
+const seed = (page, values) => page.addInitScript(v => {
+  if (sessionStorage.getItem('seeded')) return;
+  sessionStorage.setItem('seeded', '1');
+  localStorage.setItem('meliora.consent', JSON.stringify({v: 1, id: 'x', policy: '2026-11-15', ts: new Date().toISOString(), method: 'accept-all', gpc: false, ...v}));
+}, values);
+
+test('asked again after a policy change, Reject all removes the cookies the earlier yes left behind', async ({page}) => {
+  await page.context().addCookies([
+    {name: '_demo_ga', value: '1', url: 'http://127.0.0.1:8790'}, {name: '_demo_ga_X', value: '1', url: 'http://127.0.0.1:8790'},
+    {name: 'session', value: '1', url: 'http://127.0.0.1:8790'},
+  ]);
+  await seed(page, {policy: 'older', choices: YES});
+  await page.addInitScript(() => localStorage.setItem('demo.chat', 'open'));
+  await page.goto('/');
+  await banner(page).getByRole('button', {name: 'Reject all'}).click();
+  await expect(banner(page)).toHaveCount(0);
+  expect(await cookieNames(page)).toEqual(['session']);
+  expect(await page.evaluate(() => localStorage.getItem('demo.chat'))).toBeNull();
+});
+
+test('a category added to the config asks again, and nothing runs meanwhile', async ({page}) => {
+  await seed(page, {choices: {analytics: true, marketing: true}});
+  const hits = trackGated(page);
+  await page.goto('/');
+  await expect(banner(page)).toBeVisible();
+  expect(await page.evaluate(() => [window.MelioraConsent.get(), document.documentElement.dataset.consent])).toEqual([null, '']);
+  expect(hits).toEqual([]);
+});
+
+test('withdrawing tells Google’s tags first, and a cookie written while the page unloads is gone too', async ({page}) => {
+  await seed(page, {choices: YES});
+  await page.addInitScript(() => {
+    if (sessionStorage.getItem('withdrawn')) return;
+    addEventListener('pagehide', () => { document.cookie = '_demo_ga=late; path=/'; });
+    document.addEventListener('meliora-consent', () => sessionStorage.setItem('withdrawn', JSON.stringify([...window.dataLayer].map(e => (e.length ? [...e] : e)))));
+  });
+  await page.goto('/');
+  await expect.poll(() => ran(page)).toEqual(ALL_ON);
+  await page.locator('footer [data-consent-open]').click();
+  await Promise.all([page.waitForEvent('load'), dialog(page).getByRole('button', {name: 'Reject all'}).click()]);
+  const sent = JSON.parse(await page.evaluate(() => sessionStorage.getItem('withdrawn')));
+  expect(sent.at(-2).slice(0, 2)).toEqual(['consent', 'update']);
+  expect(Object.values(sent.at(-2)[2])).toEqual(Array(6).fill('denied'));
+  expect(sent.at(-1)).toEqual({event: 'meliora_consent_update', meliora_consent: {functional: false, analytics: false, marketing: false}});
+  expect(await cookieNames(page)).toEqual([]);
+  expect(await ran(page)).toEqual([]);
+});
+
+test('a cookie that is also necessary, or in a category that stays on, is kept', async ({page}) => {
+  await page.route('**/demo/config.js', route => route.fulfill({contentType: 'text/javascript', body: `window.MelioraConsentConfig = {
+    necessary: {cookies: [{name: 'basket'}]},
+    categories: {analytics: {cookies: [{name: 'shared, own_a'}]}, marketing: {cookies: [{name: 'basket, shared, own_m*'}]}}};`}));
+  await page.context().addCookies(['basket', 'shared', 'own_a', 'own_m1'].map(name => ({name, value: '1', url: 'http://127.0.0.1:8790'})));
+  await page.goto('/');
+  await banner(page).getByRole('button', {name: 'Choose cookies'}).click();
+  await dialog(page).getByRole('button', {name: 'Analytics', exact: true}).click();
+  await dialog(page).getByRole('button', {name: 'Save choices'}).click();
+  await expect(banner(page)).toHaveCount(0);
+  expect((await cookieNames(page)).filter(n => !n.startsWith('_demo'))).toEqual(['basket', 'own_a', 'shared']);
+});
+
+test('two tabs: a choice in one applies in the other, and so does withdrawing it', async ({page}) => {
+  await page.goto('/');
+  const other = await page.context().newPage();
+  await other.goto('/');
+  await expect(other.locator('.mc-banner')).toBeVisible();
+  await banner(page).getByRole('button', {name: 'Accept all'}).click();
+  await expect(other.locator('.mc-banner')).toHaveCount(0);
+  await expect.poll(() => ran(other)).toEqual(ALL_ON);
+  expect(await other.evaluate(() => window.MelioraConsent.get())).toEqual(YES);
+
+  await other.evaluate(() => { window.__beforeReload = true; });
+  await page.locator('footer [data-consent-open]').click();
+  await dialog(page).getByRole('button', {name: 'Reject all'}).click();
+  await expect.poll(() => other.evaluate(() => !window.__beforeReload && document.readyState).catch(() => false)).toBe('complete');
+  await expect(other.locator('.mc-embed')).toBeVisible();
+  expect(await ran(other)).toEqual([]);
+  await page.waitForFunction(() => window.MelioraConsent);
+  expect(await cookieNames(page)).toEqual([]);
+});
+
+test('back from the back/forward cache: the page follows the choice made meanwhile', async ({page}) => {
+  await page.goto('/');
+  await expect(banner(page)).toBeVisible();
+  await page.evaluate(() => {
+    localStorage.setItem('meliora.consent', JSON.stringify({v: 1, id: 'x', policy: '2026-11-15', ts: new Date().toISOString(), method: 'custom', gpc: false, choices: {functional: false, analytics: true, marketing: false}}));
+    dispatchEvent(new PageTransitionEvent('pageshow', {persisted: true}));
+  });
+  await expect(banner(page)).toHaveCount(0);
+  await expect.poll(() => ran(page)).toEqual(['analytics', 'analytics-init']);
+});
+
+test('with cookieDomain, withdrawing on one subdomain wins over an older yes on another', async ({page}) => {
+  await page.route('http://*.example.test/**', async route => {
+    const {pathname, search} = new URL(route.request().url());
+    await route.fulfill({response: await page.request.get(`${pathname}${search}`)});
+  });
+  await page.goto('http://shop.example.test/tests/fixtures/shared.html');
+  await banner(page).getByRole('button', {name: 'Accept all'}).click();
+  await expect.poll(() => ran(page)).toEqual(['analytics']);
+  await page.goto('http://blog.example.test/tests/fixtures/shared.html');
+  await expect.poll(() => ran(page)).toEqual(['analytics']); // the choice is shared
+  await expect(banner(page)).toHaveCount(0);
+  await page.locator('footer [data-consent-open]').click();
+  await Promise.all([page.waitForEvent('load'), dialog(page).getByRole('button', {name: 'Reject all'}).click()]);
+  await page.goto('http://shop.example.test/tests/fixtures/shared.html');
+  await page.waitForFunction(() => window.MelioraConsent);
+  expect(await page.evaluate(() => window.MelioraConsent.get())).toEqual({analytics: false});
+  expect(await ran(page)).toEqual([]);
+  await expect(banner(page)).toHaveCount(0);
+});
+
+test('a tag without a category, or with one that isn’t configured, stays blocked and never takes the visitor’s choice', async ({page}) => {
+  const hits = trackGated(page);
+  const warnings = [];
+  page.on('console', message => { if (message.type() === 'warning' && message.text().startsWith('Meliora Consent')) warnings.push(message.text()); });
+  await page.goto('/tests/fixtures/mistakes.html');
+  await expect(banner(page)).toBeVisible();
+  expect(hits).toEqual([]);
+  expect(warnings).toHaveLength(5);
+  const box = page.locator('.mc-embed').first();
+  await expect(box).toContainText('Showing it allows marketing cookies.');
+  await expect(box.getByRole('button')).toHaveText(['Cookie settings']);
+  await banner(page).getByRole('button', {name: 'Accept all'}).click();
+  await expect(banner(page)).toHaveCount(0);
+  await page.waitForTimeout(200);
+  expect(hits).toEqual([]);
+  expect(await ran(page)).toEqual([]);
+});
+
+test('storage and cookies both blocked (a sandboxed frame): a choice still works for the page view', async ({page}) => {
+  await page.route('**/tests/fixtures/sandbox.html', route => route.fulfill({contentType: 'text/html', body:
+    '<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Sandbox</title></head><body><iframe sandbox="allow-scripts" title="Site" src="/tests/fixtures/shared.html" width="900" height="600"></iframe></body></html>'}));
+  await page.goto('/tests/fixtures/sandbox.html');
+  const frame = page.frameLocator('iframe');
+  await frame.getByRole('button', {name: 'Reject all'}).click();
+  await expect(frame.locator('.mc-banner')).toHaveCount(0);
+  await expect(frame.locator('.mc-status')).toHaveText('Cookie choices saved');
+});
+
+test('Global Privacy Control: Accept all doesn’t undo marketing that its own switch turned on', async ({page}) => {
+  await page.goto('/?gpc=1');
+  await banner(page).getByRole('button', {name: 'Choose cookies'}).click();
+  await expect(dialog(page).locator('.mc-gpc')).toBeVisible();
+  await dialog(page).getByRole('button', {name: 'Marketing', exact: true}).click();
+  await dialog(page).getByRole('button', {name: 'Save choices'}).click();
+  await expect.poll(() => ran(page)).toEqual(['marketing']);
+  await page.locator('footer [data-consent-open]').click();
+  await expect(dialog(page).locator('.mc-gpc')).toBeHidden(); // "marketing cookies are off" would be wrong now
+  await dialog(page).getByRole('button', {name: 'Accept all'}).click();
+  await expect.poll(() => ran(page)).toEqual(['marketing', 'analytics', 'analytics-init', 'functional']);
+  expect(await page.evaluate(() => window.MelioraConsent.get())).toEqual(YES);
+});
+
+test('a Content-Security-Policy with nonces: the stylesheet and inline tags get the script’s nonce', async ({page}) => {
+  await page.route('**/tests/fixtures/nonce.html', route => route.fulfill({
+    contentType: 'text/html', headers: {'Content-Security-Policy': "default-src 'none'; script-src 'nonce-abc'; style-src 'nonce-abc'"},
+    body: '<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Nonce</title><script nonce="abc" src="/dist/meliora-consent.js" data-categories="analytics"></script>'
+      + '<script nonce="abc" type="text/plain" data-consent="analytics">window.__demoRan = ["inline"];</script></head><body><main id="main"><h1>Nonce</h1></main></body></html>',
+  }));
+  await page.goto('/tests/fixtures/nonce.html');
+  await expect(banner(page)).toHaveCSS('position', 'fixed');
+  expect(await ran(page)).toEqual([]);
+  await banner(page).getByRole('button', {name: 'Accept all'}).click();
+  await expect.poll(() => ran(page)).toEqual(['inline']);
+});
+
+test('the example consent-log Worker stores a good record and refuses the rest', async () => {
+  const {handleConsentLog} = await import('../examples/consent-log-worker.mjs');
+  const stored = [];
+  const env = {CONSENT_DB: {prepare: () => ({bind: (...values) => ({run: async () => { stored.push(values); }})})}};
+  const good = {id: '5f0c0000-0000-4000-8000-000000000000', policy: '1', ts: '2026-11-15T12:00:00.000Z', method: 'custom', gpc: false, choices: {analytics: true}};
+  const post = (body, headers = {}) => handleConsentLog(new Request('https://example.test/api/consent', {method: 'POST', body: typeof body === 'string' ? body : JSON.stringify(body), headers}), env).then(r => r.status);
+  expect(await post(good, {Origin: 'https://example.test'})).toBe(204);
+  expect(stored).toEqual([[good.id, '1', good.ts, 'custom', '{"analytics":true}', 0]]);
+  expect(await post(good, {Origin: 'https://other.test'})).toBe(403);
+  expect(await post({...good, extra: 'x'.repeat(3000)})).toBe(413); // no Content-Length on this request
+  for (const bad of ['{', 'null', {...good, id: 'me'}, {...good, method: 'other'}, {...good, choices: []}, {...good, choices: {ads: true}}, {...good, ts: 'never'}]) expect(await post(bad)).toBe(400);
+  expect((await handleConsentLog(new Request('https://example.test/api/consent'), env)).status).toBe(405);
+  expect(stored).toHaveLength(1);
+});
+
 /* ---------- accessibility ---------- */
 
-for (const [lang, scheme] of [['en', 'light'], ['he', 'light'], ['en', 'dark'], ['ar', 'dark']]) {
-  test(`axe: banner and dialog have no WCAG 2.1 AA violations (${lang}, ${scheme})`, async ({page}) => {
+for (const [where, scheme] of [['/', 'light'], ['/?lang=he', 'light'], ['/', 'dark'], ['/?lang=ar', 'dark'], ['/he/', 'light'], ['/he/', 'dark']]) {
+  test(`axe: page, banner and dialog have no WCAG 2.1 AA violations (${where}, ${scheme})`, async ({page}) => {
     await page.emulateMedia({colorScheme: scheme});
-    await page.goto(`/?lang=${lang}`);
+    await page.goto(where);
     await expect(banner(page)).toBeVisible();
     await axe(page);
     await banner(page).locator('[data-mc="choose"]').click();
     await expect(dialog(page)).toBeVisible();
     await page.evaluate(() => document.querySelectorAll('#mc-dialog details').forEach(d => { d.open = true; }));
     await axe(page);
+    await dialog(page).locator('[data-mc="accept"]').click();
+    await expect.poll(() => ran(page)).toEqual(ALL_ON);
+    await expect(page.locator('.mc-status')).toBeEmpty();
+    await axe(page);
   });
 }
+
+test('the credit: “Made by Meliora” in every language, with one link, on the name', async ({page}) => {
+  for (const lang of LANGS) {
+    await page.goto(`/?lang=${lang}`);
+    await page.evaluate(() => window.MelioraConsent.open());
+    const credit = dialog(page).locator('.mc-credit');
+    await expect(credit).toBeVisible();
+    await expect(credit).toContainText('Meliora');
+    if (lang === 'en') await expect(credit).toHaveText('Made by Meliora');
+    expect(await credit.locator('a').evaluateAll(links => links.map(a => [a.textContent, a.getAttribute('href'), a.lang])), lang).toEqual([['Meliora', 'https://melioranovotech.com', 'en']]);
+    await expect(dialog(page)).not.toContainText(/Novotech/i);
+  }
+});
+
+test('every language has every string, with the same placeholders', () => {
+  const window = {};
+  new Function('window', fs.readFileSync(path.resolve(__dirname, '../src/meliora-consent-i18n.js'), 'utf8'))(window);
+  const {order, ...strings} = window.MelioraConsentI18n;
+  expect(order).toEqual(LANGS);
+  expect(Object.keys(strings).sort()).toEqual([...LANGS].sort());
+  const flat = (o, at = '') => Object.entries(o).flatMap(([k, v]) => (typeof v === 'object' ? flat(v, `${at}${k}.`) : [[at + k, v]]));
+  const shape = lang => Object.fromEntries(flat(strings[lang]).filter(([k]) => k !== 'dir').map(([k, v]) => [k, (v.match(/\{\w+\}/g) || []).sort()]));
+  for (const lang of LANGS) {
+    expect(shape(lang), lang).toEqual(shape('en'));
+    for (const [key, value] of flat(strings[lang])) expect(value.trim(), `${lang} ${key}`).not.toBe('');
+    expect(strings[lang].dir).toBe(['ar', 'he'].includes(lang) ? 'rtl' : 'ltr');
+  }
+});
+
+test('Tab and Shift+Tab in the dialog never leave the focus hidden behind its head', async ({page}) => {
+  for (const size of [{width: 1280, height: 700}, {width: 320, height: 640}, {width: 320, height: 256}]) {
+    await page.setViewportSize(size);
+    await page.goto('/');
+    await page.evaluate(() => window.MelioraConsent.open());
+    await page.evaluate(() => document.querySelectorAll('#mc-dialog details').forEach(d => { d.open = true; }));
+    for (const key of ['Shift+Tab', 'Tab']) {
+      for (let i = 0; i < 16; i++) {
+        await page.keyboard.press(key);
+        const hidden = await page.evaluate(() => {
+          const el = document.activeElement;
+          if (!el.closest('.mc-body')) return null;
+          const r = el.getBoundingClientRect();
+          const seen = document.elementFromPoint(r.left + r.width / 2, r.top + 3), below = document.elementFromPoint(r.left + r.width / 2, r.bottom - 3);
+          return [seen, below].every(x => x && (el === x || el.contains(x))) ? null : `${el.textContent.trim()} at ${Math.round(r.top)}`;
+        });
+        expect(hidden, `${key} at ${size.width}×${size.height}`).toBeNull();
+      }
+    }
+  }
+});
+
+test('320px wide with 200% text: nothing is cut off sideways, in every language', async ({page}) => {
+  await page.setViewportSize({width: 320, height: 640});
+  for (const where of ['/he/', ...LANGS.map(lang => `/?lang=${lang}`)]) {
+    await page.goto(where);
+    await page.evaluate(() => { document.documentElement.style.fontSize = '200%'; document.querySelectorAll('details').forEach(d => { d.open = true; }); });
+    await expect(banner(page)).toHaveClass(/mc-sheet/);
+    const overflow = () => page.evaluate(() => ['html', '.mc-banner', '.mc-dialog', '.mc-body'].map(s => document.querySelector(s)).filter(el => el && el.scrollWidth > el.clientWidth).map(el => `${el.className || 'page'} ${el.scrollWidth}`));
+    expect(await overflow(), where).toEqual([]);
+    await page.evaluate(() => window.MelioraConsent.open());
+    await page.evaluate(() => document.querySelectorAll('#mc-dialog details').forEach(d => { d.open = true; }));
+    expect(await overflow(), `${where} dialog`).toEqual([]);
+  }
+});
+
+test('forced colors (Windows contrast themes): a switch that is on looks different from one that is off', async ({page, browserName}) => {
+  test.skip(browserName === 'webkit', 'WebKit has no forced colors');
+  await page.emulateMedia({forcedColors: 'active'});
+  await page.goto('/');
+  await page.evaluate(() => window.MelioraConsent.open());
+  const toggle = dialog(page).getByRole('button', {name: 'Analytics', exact: true});
+  const paint = () => toggle.locator('.mc-switch').evaluate(el => {
+    const knob = getComputedStyle(el, '::after');
+    return {track: getComputedStyle(el).backgroundColor, knob: knob.backgroundColor, left: knob.left};
+  });
+  const off = await paint();
+  await toggle.click();
+  await page.evaluate(() => Promise.all(document.getAnimations({subtree: true}).map(a => a.finished)));
+  const on = await paint();
+  for (const state of [off, on]) expect(state.knob).not.toBe(state.track);
+  expect(on.track).not.toBe(off.track);
+  expect(on.left).not.toBe(off.left);
+});
+
+test('dragging out of the dialog doesn’t close it; a click on the backdrop does', async ({page}) => {
+  await page.goto('/');
+  await page.evaluate(() => window.MelioraConsent.open());
+  const box = await page.locator('#mc-dialog-title').boundingBox();
+  await page.mouse.move(box.x + 5, box.y + 10);
+  await page.mouse.down();
+  await page.mouse.move(20, 20);
+  await page.mouse.up();
+  await expect(dialog(page)).toBeVisible();
+  await page.mouse.click(20, 20);
+  await expect(dialog(page)).toBeHidden();
+  expect(await record(page)).toBeNull();
+});
 
 test('the banner follows the page language and direction, and stays at the physical left', async ({page}) => {
   await page.goto('/?lang=he');
@@ -314,11 +600,11 @@ test('the demo’s snippet builder writes the one-line install from the form', a
   await expect(out).toContainText('data-policy-he="/he/privacy/"');
   await expect(out).toContainText('data-categories="analytics marketing"');
   await expect(out).toContainText('data-consent-mode="false"');
-  await expect(out).toContainText('npm/meliora-consent@0.2.0/dist/meliora-consent.min.js');
+  await expect(out).toContainText(`npm/meliora-consent@${VERSION}/dist/meliora-consent.min.js`);
 });
 
 test('bundled under another file name, the script doesn’t guess a stylesheet URL', async ({page}) => {
-  const dist = require('node:fs').readFileSync(require('node:path').resolve(__dirname, '../dist/meliora-consent.js'), 'utf8');
+  const dist = fs.readFileSync(path.resolve(__dirname, '../dist/meliora-consent.js'), 'utf8');
   await page.route('**/tests/fixtures/app-bundle.js', route => route.fulfill({contentType: 'text/javascript', body: dist}));
   await page.route('**/tests/fixtures/bundled.html', route => route.fulfill({contentType: 'text/html', body:
     '<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Bundled</title><script src="/demo/config.js"></script><script src="app-bundle.js"></script></head><body><main id="main"><h1>Bundled</h1></main></body></html>'}));
@@ -330,21 +616,78 @@ test('bundled under another file name, the script doesn’t guess a stylesheet U
   expect(requested.filter(p => p.endsWith('.css'))).toEqual([]);
 });
 
-test('Accept all and Reject all look identical', async ({page}) => {
-  await page.goto('/');
-  const look = name => banner(page).getByRole('button', {name}).evaluate(el => {
-    const c = getComputedStyle(el);
-    return {height: Math.round(el.getBoundingClientRect().height), background: c.backgroundColor, color: c.color, border: `${c.borderTopWidth} ${c.borderTopColor}`, weight: c.fontWeight, size: c.fontSize};
+test('Accept all and Reject all look identical, at any width and in every language', async ({page}) => {
+  for (const width of [1280, 375, 320]) {
+    await page.setViewportSize({width, height: 800});
+    for (const lang of LANGS) {
+      await page.goto(`/?lang=${lang}`);
+      const [accept, reject, choose] = await banner(page).locator('.mc-btn').evaluateAll(buttons => buttons.map(el => {
+        const c = getComputedStyle(el), r = el.getBoundingClientRect();
+        return {name: el.dataset.mc, top: Math.round(r.top), width: Math.round(r.width), look: [Math.round(r.height), c.backgroundColor, c.color, c.borderTopWidth, c.borderTopColor, c.fontWeight, c.fontSize]};
+      }));
+      expect([accept.name, reject.name, choose.name]).toEqual(['accept', 'reject', 'choose']);
+      expect(reject.look, `${lang} ${width}px`).toEqual(accept.look);
+      expect(choose.look.slice(1), `${lang} ${width}px`).toEqual(accept.look.slice(1));
+      expect(Math.abs(reject.width - accept.width), `${lang} ${width}px`).toBeLessThanOrEqual(1);
+      expect(reject.top, `${lang} ${width}px: side by side`).toBe(accept.top);
+    }
+  }
+});
+
+/* ---------- the demo pages ---------- */
+
+for (const [where, running, blocked] of [['/', 'Running', 'Blocked'], ['/he/', 'פועל', 'חסום']]) {
+  test(`${where} shows what runs before and after a choice, and starts again`, async ({page}) => {
+    await page.goto(where);
+    const states = page.locator('#demo-live [data-tag]');
+    await expect(states).toHaveText(Array(4).fill(blocked));
+    await expect(page.locator('#demo-reset')).toBeHidden();
+    await page.locator('#demo-live summary').click();
+    await expect(page.locator('#demo-signals')).toContainText('analytics_storage: denied');
+    await banner(page).locator('[data-mc="accept"]').click();
+    await expect(states.first()).toHaveText(running);
+    await expect(page.locator('#demo-live .is-on')).toHaveCount(4);
+    await expect(page.locator('#demo-cookies')).toContainText('_demo_ga');
+    await expect(page.locator('#demo-signals')).toContainText('analytics_storage: granted');
+    await page.locator('#demo-reset').click();
+    await expect(banner(page)).toBeVisible();
+    await expect(states).toHaveText(Array(4).fill(blocked));
+    expect(await cookieNames(page)).toEqual([]);
   });
-  expect(await look('Accept all')).toEqual(await look('Reject all'));
-  expect(await look('Accept all')).toEqual(await look('Choose cookies'));
+}
+
+test('after a choice, a language link shows the banner again in that language', async ({page}) => {
+  await page.goto('/');
+  await banner(page).getByRole('button', {name: 'Accept all'}).click();
+  await expect(banner(page)).toHaveCount(0);
+  await page.getByRole('link', {name: 'Deutsch'}).click();
+  await expect(banner(page).getByRole('heading')).toHaveText('Cookies auf dieser Website');
+  await expect(page.locator('#demo-cookies')).toHaveText('none');
+  await page.locator('.chips').getByRole('link', {name: 'עברית'}).click();
+  await expect(page).toHaveURL(/\/he\/$/);
+  await expect(banner(page).getByRole('heading')).toHaveText('עוגיות באתר הזה');
+});
+
+test('the dark colors button changes the page and the banner', async ({page}) => {
+  await page.goto('/');
+  const background = () => banner(page).evaluate(el => getComputedStyle(el).backgroundColor);
+  const light = await background();
+  await page.getByRole('button', {name: 'Dark colors'}).click();
+  await expect(page.getByRole('button', {name: 'Dark colors'})).toHaveAttribute('aria-pressed', 'true');
+  expect(await background()).not.toBe(light);
+});
+
+test('the Hebrew page has the same parts as the English one', async ({page}) => {
+  const outline = () => page.locator('main').evaluate(main => [...main.querySelectorAll('h1, h2, h3, li, p, label, input, button, a, iframe, [id]')].map(el => `${el.tagName}${el.id ? `#${el.id}` : ''}`));
+  await page.goto('/');
+  const english = await outline();
+  await page.goto('/he/');
+  expect(await outline()).toEqual(english);
 });
 
 /* ---------- with the accessibility panel ---------- */
 
 test.describe('with the Meliora accessibility panel', () => {
-  test.skip(!hasPanel, 'needs a checkout of melioradev/meliora-accessibility next to this repository');
-
   test('keyboard: skip link, accessibility button, ×, then the banner; a choice moves focus to main', async ({page}) => {
     await page.goto(PANEL);
     await page.waitForLoadState('load');

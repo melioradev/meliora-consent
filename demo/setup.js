@@ -1,5 +1,5 @@
-// Demo only: ?lang=he (or any of the ten languages) sets the page language, which the banner follows (the demo text
-// itself stays in English), and ?gpc=1 simulates Global Privacy Control.
+// Demo only: ?lang=de (or any of the ten languages) sets the page language, which the banner follows (the page's own
+// text stays in English), and ?gpc=1 simulates Global Privacy Control.
 (() => {
   const params = new URLSearchParams(location.search);
   const lang = params.get('lang');

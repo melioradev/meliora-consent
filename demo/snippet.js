@@ -4,7 +4,7 @@
   if (!form) return;
   const out = document.getElementById('snippet-output');
   const status = document.getElementById('snippet-status');
-  const SRC = 'https://cdn.jsdelivr.net/npm/meliora-consent@0.2.0/dist/meliora-consent.min.js';
+  const SRC = 'https://cdn.jsdelivr.net/npm/meliora-consent@0.3.0/dist/meliora-consent.min.js';
   const attr = value => String(value).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
   const today = new Date().toISOString().slice(0, 10);
   if (!form.elements.version.value) form.elements.version.value = today;
@@ -38,14 +38,14 @@
   document.getElementById('snippet-copy').addEventListener('click', async () => {
     try {
       await navigator.clipboard.writeText(out.textContent);
-      status.textContent = 'Copied.';
+      status.textContent = status.dataset.copied;
     } catch {
       const range = document.createRange();
       range.selectNodeContents(out);
       const selection = getSelection();
       selection.removeAllRanges();
       selection.addRange(range);
-      status.textContent = 'Selected: press Ctrl+C (⌘C on a Mac) to copy.';
+      status.textContent = status.dataset.selected;
     }
   });
   update();

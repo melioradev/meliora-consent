@@ -3,8 +3,16 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Meliora Consent: demo</title>
-<meta name="description" content="An accessible, bilingual cookie banner with Google Consent Mode v2. No dependencies, no tracking.">
+<title>Meliora Consent: an accessible cookie banner for any website</title>
+<meta name="description" content="A free cookie banner where Reject is as easy as Accept. Nothing optional runs before the visitor agrees. Accessible, ten languages, Google Consent Mode v2, no dependencies. Try it on this page.">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Meliora Consent: an accessible cookie banner for any website">
+<meta property="og:description" content="Reject is as easy as Accept, and nothing optional runs before the visitor agrees. Try it on this page.">
+<meta property="og:url" content="https://melioradev.github.io/meliora-consent/">
+<meta property="og:image" content="https://melioradev.github.io/meliora-consent/docs/screenshots/banner-light.png">
+<link rel="canonical" href="https://melioradev.github.io/meliora-consent/">
+<link rel="alternate" hreflang="en" href="https://melioradev.github.io/meliora-consent/">
+<link rel="alternate" hreflang="he" href="https://melioradev.github.io/meliora-consent/he/">
 <link rel="icon" href="docs/favicon.png" type="image/png">
 <link rel="stylesheet" href="demo/demo.css">
 <!-- 1. Demo only: language and GPC switches from the URL. -->
@@ -23,45 +31,108 @@
 <script src="demo/snippet.js" defer></script>
 </head>
 <body>
-<a class="skip" href="#main">Skip to main content</a>
-<header lang="en" dir="ltr">
-  <h1>Meliora Consent</h1>
-  <nav aria-label="Languages">
-    <ul>
-      <li><a href="?lang=en" lang="en">English</a></li>
-      <li><a href="?lang=he" lang="he">עברית</a></li>
-      <li><a href="?lang=ar" lang="ar">العربية</a></li>
-      <li><a href="?lang=fr" lang="fr">Français</a></li>
-      <li><a href="?lang=de" lang="de">Deutsch</a></li>
-      <li><a href="?lang=ru" lang="ru">Русский</a></li>
-      <li><a href="?gpc=1">Simulate Global Privacy Control</a></li>
+<a class="skip" href="#main" lang="en" dir="ltr">Skip to main content</a>
+<header class="top" lang="en" dir="ltr">
+  <p class="brand"><img src="docs/favicon.png" width="64" height="64" alt="">Meliora Consent</p>
+  <nav aria-label="Main">
+    <ul class="top-links">
+      <li><a href="#try">Try it</a></li>
+      <li><a href="#install">Install</a></li>
+      <li><a href="https://github.com/melioradev/meliora-consent">GitHub</a></li>
+      <li><a href="he/" lang="he" hreflang="he">עברית</a></li>
     </ul>
   </nav>
 </header>
 <main id="main" lang="en" dir="ltr">
-  <section aria-labelledby="what">
-    <h2 id="what">What this page shows</h2>
-    <p>An accessible cookie banner. Nothing optional runs until you choose: the four demo tags on this page are inert until their category is allowed. Reject is as easy as accept, and you can change your mind with “Cookie settings” at the bottom of the page.</p>
+  <div class="hero">
+    <div class="hero-text">
+      <h1>A cookie banner that takes “no” for an answer</h1>
+      <p class="lead">Nothing optional runs until your visitor agrees, and rejecting takes one click, just like accepting. Free, accessible, and one line to install.</p>
+    </div>
+    <section class="live" id="demo-live" aria-labelledby="state-title">
+      <h2 id="state-title">On this page right now</h2>
+      <p class="live-text" data-when="undecided">Press a button on the banner and watch this list.</p>
+      <p class="live-text" data-when="decided" hidden>Your choice is saved in this browser. Change it any time.</p>
+      <ul class="live-list">
+        <li>Analytics <span class="state" data-tag="analytics" data-on="Running" data-off="Blocked">Blocked</span></li>
+        <li>Ad pixel <span class="state" data-tag="marketing" data-on="Running" data-off="Blocked">Blocked</span></li>
+        <li>Chat window <span class="state" data-tag="functional" data-on="Running" data-off="Blocked">Blocked</span></li>
+        <li>Embedded video <span class="state" data-tag="video" data-on="Loaded" data-off="Blocked">Blocked</span></li>
+      </ul>
+      <p class="live-cookies">Cookies set: <bdi id="demo-cookies" data-none="none">none</bdi></p>
+      <details class="live-signals">
+        <summary>What Google’s tags are told</summary>
+        <pre dir="ltr" id="demo-signals"></pre>
+      </details>
+      <p class="actions" data-when="decided" hidden>
+        <button type="button" class="btn" data-consent-open hidden>Change my choice</button>
+        <button type="button" class="btn btn-plain" id="demo-reset">Start again</button>
+      </p>
+    </section>
+    <p class="actions">
+      <a class="btn" href="#install">Add it to your site</a>
+      <a class="btn btn-plain" href="https://github.com/melioradev/meliora-consent">View on GitHub</a>
+    </p>
+  </div>
+
+  <section class="block" id="try" aria-labelledby="try-title">
+    <h2 id="try-title">Try it your way</h2>
+    <p>The analytics, ads, chat and video on this page are harmless stand-ins, so press whatever you like.</p>
+    <div class="two">
+      <div>
+        <h3 id="lang-title">In another language</h3>
+        <p>The banner follows the language of the page. Hebrew and Arabic run right to left.</p>
+        <ul class="chips" aria-labelledby="lang-title">
+          <li><a data-fresh href="./" lang="en">English</a></li>
+          <li><a data-fresh href="?lang=ar" lang="ar">العربية</a></li>
+          <li><a data-fresh href="?lang=zh" lang="zh">中文</a></li>
+          <li><a data-fresh href="?lang=fr" lang="fr">Français</a></li>
+          <li><a data-fresh href="?lang=de" lang="de">Deutsch</a></li>
+          <li><a data-fresh href="he/" lang="he">עברית</a></li>
+          <li><a data-fresh href="?lang=it" lang="it">Italiano</a></li>
+          <li><a data-fresh href="?lang=ru" lang="ru">Русский</a></li>
+          <li><a data-fresh href="?lang=es" lang="es">Español</a></li>
+          <li><a data-fresh href="?lang=uk" lang="uk">Українська</a></li>
+        </ul>
+        <h3>In your colors</h3>
+        <p>It picks up your site’s colors, so it follows your dark theme too.</p>
+        <p><button type="button" class="btn btn-plain" id="demo-dark" aria-pressed="false">Dark colors</button></p>
+        <h3>With a privacy signal</h3>
+        <p>Some browsers ask sites not to sell or share data (Global Privacy Control). Then “Accept all” leaves marketing off. <a data-fresh href="?gpc=1">Try it with the signal on</a>.</p>
+      </div>
+      <div>
+        <h3>With a video or a map</h3>
+        <p>Embeds wait as well. The visitor can allow just this one kind of cookie, right where the video is.</p>
+        <div class="video">
+          <iframe data-consent="marketing" data-src="demo/embed.html" data-provider="Example Video" title="Product demo video" width="560" height="315"></iframe>
+        </div>
+      </div>
+    </div>
   </section>
-  <section aria-labelledby="state-title">
-    <h2 id="state-title">Current state</h2>
-    <pre id="demo-state">Loading…</pre>
+
+  <section class="block" aria-labelledby="what">
+    <h2 id="what">What it does for you</h2>
+    <ul class="cards">
+      <li><h3>Nothing runs too early</h3><p>Analytics, ads, chat and embeds stay blocked until their category is allowed. Ignoring the banner isn’t a yes.</p></li>
+      <li><h3>Reject is as easy as accept</h3><p>Both buttons have the same size, the same color and the same place. Nothing is switched on in advance.</p></li>
+      <li><h3>Easy to change your mind</h3><p>“Cookie settings” reopens the choices. Turning a category off deletes its cookies, and every open tab follows.</p></li>
+      <li><h3>Ready for Google’s tags</h3><p>Google Consent Mode v2 starts with everything denied, and is updated after each choice.</p></li>
+      <li><h3>Works for everyone</h3><p>Built for keyboards, screen readers, large text and small phones, following WCAG 2.1 AA.</p></li>
+      <li><h3>Doesn’t track anyone</h3><p>One script and one stylesheet, no dependencies. The choice stays in the visitor’s browser, unless you set up a log of your own.</p></li>
+    </ul>
   </section>
-  <section aria-labelledby="embed-title">
-    <h2 id="embed-title">An embed that needs consent</h2>
-    <iframe data-consent="marketing" data-src="demo/embed.html" data-provider="Example Video" title="Product demo video" width="560" height="315"></iframe>
-  </section>
-  <section aria-labelledby="install-title">
+
+  <section class="block" id="install" aria-labelledby="install-title">
     <h2 id="install-title">Install on your site</h2>
-    <p>Fill in your details and copy the result. One script tag does the whole banner; add <code>window.MelioraConsentConfig</code> only if you want cookie lists in the settings dialog (see the <a href="https://github.com/melioradev/meliora-consent#configuration">README</a>).</p>
-    <div class="snippet">
+    <p>Fill in your details and copy the result. To list your cookies in the settings dialog, or to host the files yourself, see the <a href="https://github.com/melioradev/meliora-consent#install">README</a>.</p>
+    <div class="two snippet">
       <form id="snippet-form">
         <label for="snippet-policy">Cookie or privacy policy URL</label>
-        <input id="snippet-policy" name="policy" value="/privacy/" autocomplete="off">
+        <input id="snippet-policy" name="policy" dir="ltr" value="/privacy/" autocomplete="off">
         <label for="snippet-policy-he">Hebrew policy URL <span class="hint">(optional)</span></label>
-        <input id="snippet-policy-he" name="policyHe" autocomplete="off" placeholder="/he/privacy/">
+        <input id="snippet-policy-he" name="policyHe" dir="ltr" autocomplete="off" placeholder="/he/privacy/">
         <label for="snippet-version">Policy version <span class="hint">(change it to ask everyone again)</span></label>
-        <input id="snippet-version" name="version" autocomplete="off">
+        <input id="snippet-version" name="version" dir="ltr" autocomplete="off">
         <fieldset>
           <legend>Categories your site uses</legend>
           <label><input type="checkbox" name="categories" value="functional"> Functional (chat, maps, booking)</label>
@@ -71,22 +142,30 @@
         <label><input type="checkbox" name="google" checked> I use Google tags (Consent Mode v2)</label>
       </form>
       <div>
-<pre tabindex="0" aria-label="Your install snippet"><code id="snippet-output">&lt;script src="https://cdn.jsdelivr.net/npm/meliora-consent@0.2.0/dist/meliora-consent.min.js"
+<pre dir="ltr" tabindex="0" role="region" aria-label="Your install snippet"><code id="snippet-output">&lt;script src="https://cdn.jsdelivr.net/npm/meliora-consent@0.3.0/dist/meliora-consent.min.js"
         data-policy="/privacy/" data-categories="analytics"&gt;&lt;/script&gt;</code></pre>
-        <button type="button" id="snippet-copy">Copy</button>
-        <p id="snippet-status" role="status"></p>
+        <button type="button" class="btn" id="snippet-copy">Copy</button>
+        <p id="snippet-status" role="status" data-copied="Copied." data-selected="Selected: press Ctrl+C (⌘C on a Mac) to copy."></p>
       </div>
     </div>
   </section>
-  <section aria-labelledby="cookie-policy">
-    <h2 id="cookie-policy">Cookie policy</h2>
-    <p>A real site links its own cookie or privacy policy here. Cookies set by other companies can only be removed in your browser or through that company’s opt-out page.</p>
+
+  <section class="block" aria-labelledby="cookie-policy">
+    <h2 id="cookie-policy">Cookies on this demo page</h2>
+    <p>If you accept, the stand-ins set three made-up cookies that last an hour and one entry in your browser’s storage. Your own choice is kept there too. “Start again” removes all of it. On a real site, the banner links to the site’s own cookie policy.</p>
+  </section>
+
+  <section class="block" aria-labelledby="license-title">
+    <h2 id="license-title">Free to use</h2>
+    <p>Use it, change it and share it, also in commercial projects. The one condition: sites that use it show “Made by Meliora”, with a link on the name. The cookie settings dialog already does, so you only have to leave it there. See the <a href="https://github.com/melioradev/meliora-consent/blob/main/LICENSE">license</a>.</p>
+    <p>A cookie banner doesn’t make a site compliant on its own, and nothing here is legal advice.</p>
   </section>
 </main>
-<footer lang="en" dir="ltr">
-  <button type="button" data-consent-open hidden>Cookie settings</button>
-  <button type="button" id="demo-reset">Reset demo</button>
-  <a href="https://github.com/melioradev/meliora-consent">Source on GitHub</a>
+<footer class="bottom" lang="en" dir="ltr">
+  <button type="button" class="btn btn-plain" data-consent-open hidden>Cookie settings</button>
+  <p><a href="https://github.com/melioradev/meliora-consent">Source on GitHub</a></p>
+  <p><a href="https://melioradev.github.io/meliora-accessibility/">Meliora Accessibility</a></p>
+  <p>Made by <a href="https://melioranovotech.com">Meliora</a></p>
 </footer>
 </body>
 </html>
